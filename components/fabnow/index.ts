@@ -9,3 +9,5 @@ export { BottleneckMonitorPanel } from "./BottleneckMonitorPanel";
 export { EntityDetailModalContent } from "./EntityDetailModalContent";
 export { LiveTelemetryPanel } from "./LiveTelemetryPanel";
 export { WatchlistStrip } from "./WatchlistStrip";
+export { CompareFloatingTray } from "./CompareFloatingTray";
+export { EntityCompareModalContent } from "./EntityCompareModalContent";

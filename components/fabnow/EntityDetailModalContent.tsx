@@ -11,6 +11,7 @@ import {
 import { getEntityBySlug } from "@/lib/data/fabnow";
 import { triggerHaptic } from "@/lib/haptics";
 import {
+  CompareToggleButton,
   EntityMonogram,
   RiskBadge,
   SignedDelta,
@@ -59,11 +60,15 @@ export function EntityDetailModalContent({
             {entity.subtitle}
           </span>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <WatchlistToggleButton
             slug={entity.slug}
             entityLabel={entity.title}
             showLabel
+          />
+          <CompareToggleButton
+            slug={entity.slug}
+            entityLabel={entity.title}
           />
           <RiskBadge risk={entity.riskLevel} size="md" />
         </div>

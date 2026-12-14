@@ -30,6 +30,7 @@ import {
 } from "./FabnowPrimitives";
 import { SupplyDemandMatrix } from "./SupplyDemandMatrix";
 import { WatchlistStrip } from "./WatchlistStrip";
+import { CompareFloatingTray } from "./CompareFloatingTray";
 
 export interface FabnowWorkspaceProps {
   activeSection: string;
@@ -633,6 +634,9 @@ export function FabnowWorkspace({
       )}
 
       {normalizedSection === "bottlenecks" && <BottleneckMonitorPanel />}
+
+      {/* 3. Floating Liquid Glass Comparison Tray (visible when >= 1 entity queued) */}
+      <CompareFloatingTray />
     </div>
   );
 }

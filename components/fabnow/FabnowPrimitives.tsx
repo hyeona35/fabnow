@@ -5,11 +5,14 @@ import Link from "next/link";
 import {
   Button,
   IconArrowUpRight,
+  IconChart,
   IconSearch,
   IconSort,
   IconStar,
   IconXMark,
 } from "@/components/ui";
+import { getEntityBySlug } from "@/lib/data/fabnow";
+import { useCompare } from "@/context/CompareContext";
 import { useWatchlist } from "@/context/WatchlistContext";
 import { triggerHaptic } from "@/lib/haptics";
 
@@ -375,6 +378,49 @@ export function WatchlistToggleButton({
   );
 }
 
+export function CompareToggleButton({
+  slug,
+  entityLabel,
+  className = "",
+}: {
+  slug: string;
+  entityLabel: string;
+  className?: string;
+}) {
+  const { isInCompare, toggleCompare } = useCompare();
+  const entity = getEntityBySlug(slug);
+  if (!entity || (entity.kind !== "fab" && entity.kind !== "customer")) {
+    return null;
+  }
+
+  const selected = isInCompare(slug);
+
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      aria-label={
+        selected
+          ? `${entityLabel} 비교 목록에서 제거`
+          : `${entityLabel} 비교 목록에 추가`
+      }
+      title={selected ? "비교 목록에서 제거" : "나란히 비교에 추가"}
+      onClick={(e) => {
+        e.stopPropagation();
+        toggleCompare(slug);
+      }}
+      className={`pst-press min-h-[44px] px-3 rounded-full inline-flex items-center justify-center gap-1 border text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+        selected
+          ? "bg-secondary/16 border-secondary/40 text-accent-secondary"
+          : "bg-base-100 border-[var(--border-control,var(--separator))] control-border text-base-content hover:border-secondary hover:text-accent-secondary"
+      } ${className}`}
+    >
+      <IconChart className="w-3.5 h-3.5 shrink-0" />
+      <span>{selected ? "비교 중" : "비교"}</span>
+    </button>
+  );
+}
+
 export function EntityActionLinks({
   slug,
   entityLabel,
@@ -392,6 +438,9 @@ export function EntityActionLinks({
   return (
     <div className="inline-flex items-center gap-1.5 shrink-0">
       <WatchlistToggleButton slug={slug} entityLabel={entityLabel} />
+      {!compact && (
+        <CompareToggleButton slug={slug} entityLabel={entityLabel} />
+      )}
       <Button
         size="xs"
         variant="soft"

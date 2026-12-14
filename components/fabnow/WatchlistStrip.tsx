@@ -1,10 +1,18 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { Button, IconArrowUpRight, IconStar, IconXMark } from "@/components/ui";
+import {
+  Button,
+  IconArrowUpRight,
+  IconChart,
+  IconStar,
+  IconXMark,
+} from "@/components/ui";
 import { getEntityBySlug, type FabnowEntity } from "@/lib/data/fabnow";
 import { useWatchlist } from "@/context/WatchlistContext";
+import { useModal } from "@/context/OverlayContext";
 import { triggerHaptic } from "@/lib/haptics";
+import { EntityCompareModalContent } from "./EntityCompareModalContent";
 import { EntityMonogram, RiskBadge, SignedDelta } from "./FabnowPrimitives";
 
 const WATCHLIST_PRESETS = [
@@ -56,6 +64,19 @@ export function WatchlistStrip({
 }) {
   const { watchlistSlugs, togglePin, applyPreset, clearWatchlist } =
     useWatchlist();
+  const { openModal, closeModal } = useModal();
+
+  const handleOpenCompareWorkbench = () => {
+    triggerHaptic("selection");
+    openModal({
+      id: "fabnow-entity-compare",
+      title: "반도체·AI 엔티티 나란히 비교 분석",
+      description:
+        "추천 프리셋 또는 선택한 엔티티(최대 3개)의 6분기 궤적과 핵심 수급 지표를 비교합니다.",
+      size: "lg",
+      content: <EntityCompareModalContent onClose={() => closeModal(true)} />,
+    });
+  };
 
   const pinnedEntities = useMemo(() => {
     return watchlistSlugs
@@ -98,6 +119,16 @@ export function WatchlistStrip({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button
+            size="xs"
+            variant="soft"
+            opensModal
+            leadingIcon={<IconChart className="w-3.5 h-3.5" />}
+            className="rounded-full px-3.5"
+            onClick={handleOpenCompareWorkbench}
+          >
+            나란히 비교
+          </Button>
           {pinnedEntities.length > 0 && (
             <Button
               size="xs"
