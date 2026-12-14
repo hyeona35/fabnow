@@ -31,6 +31,7 @@ import {
 import { SupplyDemandMatrix } from "./SupplyDemandMatrix";
 import { WatchlistStrip } from "./WatchlistStrip";
 import { CompareFloatingTray } from "./CompareFloatingTray";
+import { ScenarioSimulatorPanel } from "./ScenarioSimulatorPanel";
 
 export interface FabnowWorkspaceProps {
   activeSection: string;
@@ -620,6 +621,11 @@ export function FabnowWorkspace({
               </div>
             </div>
           </section>
+
+          {/* Interactive What-If Supply/Demand Scenario Simulator */}
+          <ErrorBoundary>
+            <ScenarioSimulatorPanel onOpenEntity={handleOpenEntityModal} />
+          </ErrorBoundary>
         </div>
       )}
 

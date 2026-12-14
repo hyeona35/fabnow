@@ -251,6 +251,22 @@ export function CommandMenu({
       onSelect: () => onSelectSection("bottlenecks"),
       keywords: ["bottleneck", "leadtime", "cowos", "euv", "병목", "리드타임"],
     },
+    {
+      id: "sec-simulator",
+      title: "What-If 수급 시나리오 시뮬레이터",
+      subtitle: "CoWoS 증설 · HBM4 수율 · AI 수요 증감에 따른 충족률 및 리드타임 예측",
+      category: "섹션 바로가기",
+      icon: <IconChart className="w-4 h-4" />,
+      onSelect: () => {
+        onSelectSection("overview");
+        window.setTimeout(() => {
+          document
+            .getElementById("scenario-simulator")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 120);
+      },
+      keywords: ["simulator", "what-if", "scenario", "시뮬레이터", "시나리오", "예측"],
+    },
   ];
 
   const fabItems: CommandMenuItem[] = FAB_SHIPMENTS.map((fab) => ({
