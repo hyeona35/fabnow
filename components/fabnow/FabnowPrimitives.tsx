@@ -7,8 +7,10 @@ import {
   IconArrowUpRight,
   IconSearch,
   IconSort,
+  IconStar,
   IconXMark,
 } from "@/components/ui";
+import { useWatchlist } from "@/context/WatchlistContext";
 import { triggerHaptic } from "@/lib/haptics";
 
 export type RiskLevelType = "tight" | "constrained" | "balanced";
@@ -326,6 +328,53 @@ export function SortableTh({
   );
 }
 
+export function WatchlistToggleButton({
+  slug,
+  entityLabel,
+  showLabel = false,
+  className = "",
+}: {
+  slug: string;
+  entityLabel: string;
+  showLabel?: boolean;
+  className?: string;
+}) {
+  const { isPinned, togglePin } = useWatchlist();
+  const pinned = isPinned(slug);
+
+  return (
+    <button
+      type="button"
+      aria-pressed={pinned}
+      aria-label={
+        pinned
+          ? `${entityLabel} 워치리스트 핀 해제`
+          : `${entityLabel} 워치리스트에 핀 고정`
+      }
+      title={pinned ? "워치리스트 핀 해제" : "워치리스트에 핀 고정"}
+      onClick={(e) => {
+        e.stopPropagation();
+        togglePin(slug, entityLabel);
+      }}
+      className={`pst-press min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center gap-1.5 border transition-colors cursor-pointer shrink-0 ${
+        showLabel ? "px-3.5 text-xs font-bold" : "w-11 h-11"
+      } ${
+        pinned
+          ? "bg-primary/14 border-primary/35 text-accent-primary"
+          : "bg-base-100 border-[var(--border-control,var(--separator))] control-border text-base-content hover:border-primary hover:text-accent-primary"
+      } ${className}`}
+    >
+      <IconStar
+        className="w-4 h-4 shrink-0"
+        fill={pinned ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth={1.9}
+      />
+      {showLabel && <span>{pinned ? "핀 고정됨" : "관심 핀"}</span>}
+    </button>
+  );
+}
+
 export function EntityActionLinks({
   slug,
   entityLabel,
@@ -341,7 +390,8 @@ export function EntityActionLinks({
   const previewLinkLabel = compact ? "페이지" : "프리뷰";
 
   return (
-    <div className="inline-flex items-center gap-2 shrink-0">
+    <div className="inline-flex items-center gap-1.5 shrink-0">
+      <WatchlistToggleButton slug={slug} entityLabel={entityLabel} />
       <Button
         size="xs"
         variant="soft"
