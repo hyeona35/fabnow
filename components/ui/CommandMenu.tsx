@@ -10,16 +10,19 @@ import {
   IconBellShield,
   IconChart,
   IconMoon,
+  IconStar,
   IconSun,
   IconXMark,
   IconExternalLink,
 } from "./icons";
 import { triggerHaptic } from "@/lib/haptics";
+import { useWatchlist } from "@/context/WatchlistContext";
 import {
   BOTTLENECK_STAGES,
   DEMAND_CUSTOMERS,
   FAB_SHIPMENTS,
   formatSignedPercent,
+  getEntityBySlug,
 } from "@/lib/data/fabnow";
 
 export interface CommandMenuItem {
@@ -27,6 +30,7 @@ export interface CommandMenuItem {
   title: string;
   subtitle?: string;
   category:
+    | "관심 워치리스트"
     | "섹션 바로가기"
     | "파운드리·메모리 엔티티"
     | "AI 랩·네오클라우드 엔티티"
@@ -58,6 +62,7 @@ export function CommandMenu({
   onToggleTheme,
 }: CommandMenuProps) {
   const router = useRouter();
+  const { watchlistSlugs } = useWatchlist();
   const [phase, setPhase] = useState<MenuPhase>(isOpen ? "entering" : "closed");
   const [restoreFocusOnClose, setRestoreFocusOnClose] = useState<boolean>(true);
   const [shouldNotifyClose, setShouldNotifyClose] = useState<boolean>(false);
@@ -324,7 +329,22 @@ export function CommandMenu({
     keywords: ["theme", "dark", "light", "테마", "다크", "라이트", "모드"],
   };
 
+  const watchlistItems: CommandMenuItem[] = watchlistSlugs
+    .map((slug) => getEntityBySlug(slug))
+    .filter((entity): entity is NonNullable<typeof entity> => entity !== null)
+    .map((entity) => ({
+      id: `watch-${entity.slug}`,
+      title: entity.title,
+      subtitle: `핀 고정됨 · ${entity.subtitle}`,
+      category: "관심 워치리스트",
+      icon: <IconStar className="w-4 h-4 text-accent-primary" />,
+      isEntityRoute: true,
+      onSelect: () => router.push(`/preview/${entity.slug}`),
+      keywords: ["watchlist", "pin", "관심", "핀", entity.slug, entity.title],
+    }));
+
   const items: CommandMenuItem[] = [
+    ...watchlistItems,
     ...sectionItems,
     ...fabItems,
     ...customerItems,

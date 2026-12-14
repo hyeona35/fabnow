@@ -15,6 +15,7 @@ import {
   RiskBadge,
   SignedDelta,
   SparklineSvg,
+  WatchlistToggleButton,
 } from "./FabnowPrimitives";
 
 export function EntityDetailModalContent({
@@ -58,7 +59,14 @@ export function EntityDetailModalContent({
             {entity.subtitle}
           </span>
         </div>
-        <RiskBadge risk={entity.riskLevel} size="md" />
+        <div className="flex items-center gap-2 shrink-0">
+          <WatchlistToggleButton
+            slug={entity.slug}
+            entityLabel={entity.title}
+            showLabel
+          />
+          <RiskBadge risk={entity.riskLevel} size="md" />
+        </div>
       </div>
 
       {entity.kind === "fab" && (

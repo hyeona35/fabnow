@@ -5,6 +5,7 @@ import {
   Button,
   EmptyState,
   IconDownload,
+  IconStar,
   Tabs,
 } from "@/components/ui";
 import {
@@ -16,6 +17,7 @@ import {
   type FabShipmentRecord,
 } from "@/lib/data/fabnow";
 import { useModal, useToast } from "@/context/OverlayContext";
+import { useWatchlist } from "@/context/WatchlistContext";
 import { useFabnowLive } from "@/context/FabnowLiveContext";
 import { triggerHaptic } from "@/lib/haptics";
 import { triggerFileDownload } from "@/lib/download";
@@ -68,10 +70,12 @@ const COMPANY_OPTIONS: Array<"all" | FabCompany> = [
 export function FabShipmentsPanel() {
   const { openModal, closeModal } = useModal();
   const { showToast } = useToast();
+  const { isPinned } = useWatchlist();
   const { getQuoteForEntity, lastSyncedAt } = useFabnowLive();
 
   const [selectedCategory, setSelectedCategory] = useState<"all" | FabCategory>("all");
   const [selectedCompany, setSelectedCompany] = useState<"all" | FabCompany>("all");
+  const [pinnedOnly, setPinnedOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [sortKey, setSortKey] = useState<FabSortKey>("monthlyOutputValue");
   const [sortDirection, setSortDirection] = useState<"ascending" | "descending">(
@@ -101,6 +105,9 @@ export function FabShipmentsPanel() {
   const filteredAndSorted = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const filtered = FAB_SHIPMENTS.filter((row) => {
+      if (pinnedOnly && !isPinned(row.slug)) {
+        return false;
+      }
       if (selectedCategory !== "all" && row.category !== selectedCategory) {
         return false;
       }
@@ -135,7 +142,7 @@ export function FabShipmentsPanel() {
     });
 
     return sorted;
-  }, [selectedCategory, selectedCompany, searchQuery, sortKey, sortDirection]);
+  }, [pinnedOnly, isPinned, selectedCategory, selectedCompany, searchQuery, sortKey, sortDirection]);
 
   const handleDownloadCsv = () => {
     triggerHaptic("medium");
@@ -294,6 +301,27 @@ export function FabShipmentsPanel() {
               );
             })}
           </div>
+          <button
+            type="button"
+            aria-pressed={pinnedOnly}
+            onClick={() => {
+              triggerHaptic("light");
+              setPinnedOnly((prev) => !prev);
+            }}
+            className={`pst-press min-h-[44px] px-3.5 rounded-2xl text-xs font-bold inline-flex items-center gap-1.5 border transition-colors cursor-pointer shrink-0 ${
+              pinnedOnly
+                ? "bg-primary/14 border-primary/35 text-accent-primary"
+                : "bg-base-100 border-[var(--border-control,var(--separator))] control-border text-base-content hover:border-primary"
+            }`}
+          >
+            <IconStar
+              className="w-3.5 h-3.5 shrink-0"
+              fill={pinnedOnly ? "currentColor" : "none"}
+              stroke="currentColor"
+              strokeWidth={1.9}
+            />
+            <span>관심 항목만</span>
+          </button>
           <PanelSearchInput
             label="팹 출하 라인 검색"
             value={searchQuery}
@@ -314,7 +342,7 @@ export function FabShipmentsPanel() {
         <EmptyState
           size="md"
           title="조건에 일치하는 팹 출하 라인이 없습니다"
-          description="공급사·공정 필터나 검색어를 초기화하여 전체 10개 핵심 라인을 확인해 보세요."
+          description="공급사·공정 필터, 관심 항목 토글 또는 검색어를 초기화하여 전체 10개 핵심 라인을 확인해 보세요."
           action={
             <Button
               size="sm"
@@ -323,6 +351,7 @@ export function FabShipmentsPanel() {
               onClick={() => {
                 setSelectedCategory("all");
                 setSelectedCompany("all");
+                setPinnedOnly(false);
                 setSearchQuery("");
               }}
             >

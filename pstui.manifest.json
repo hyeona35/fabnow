@@ -3,7 +3,7 @@
   "name": "pstui",
   "version": "0.2.0",
   "description": "Semiconductor Fab Supply & Frontier/Neocloud AI Demand Intelligence — built on pstui, Next.js 16, Tailwind CSS v4, DaisyUI 5, and Cloudflare Workers (vinext)",
-  "generatedAt": "2026-12-14T09:54:22.760Z",
+  "generatedAt": "2026-12-14T10:18:29.180Z",
   "framework": {
     "next": "16.4.3",
     "react": "^19.3.1",
@@ -41,7 +41,7 @@
     "components/ui/Button.tsx": "sha256:7699d8c79093cde627b92c1b25b862ff67cc3f1df9ec0cebd6006e3a1fcd93ef",
     "components/ui/Card.tsx": "sha256:b590fcf8797f876e2a3a6af2a2170a4b04b5e77ad330444e98314587eb1565e8",
     "components/ui/CardClient.tsx": "sha256:92b3d4439d33aef63fb630249f21b849d4caff160fbe804ecc2914aec0f8cfbb",
-    "components/ui/CommandMenu.tsx": "sha256:c551836f744ac3aed2865fc21f2034b6cbb5d99211c01d5a6e03871654ea5515",
+    "components/ui/CommandMenu.tsx": "sha256:22545500cc738d1f568e42f373958c37fcbd9ed78c8a5619e35d29d7d2fe0f3e",
     "components/ui/Display.tsx": "sha256:dfd15e420f5542230bc02213dc96dc93b536599d06828b2d299d1a14bd8a5c33",
     "components/ui/DisplayClient.tsx": "sha256:a001ef739c100607e5308775879e4b19f9247371180a3fa8100fe9975cf504bc",
     "components/ui/EmptyState.tsx": "sha256:28bad95ea3092f0e05c7ded05af680f1d53a95eaa7c9dcf8dd8fab81224b46bc",

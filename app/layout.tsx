@@ -4,6 +4,7 @@ import Script from "next/script";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import "./globals.css";
 import { OverlayProvider } from "@/context/OverlayContext";
+import { WatchlistProvider } from "@/context/WatchlistContext";
 import { FabnowLiveProvider } from "@/context/FabnowLiveContext";
 import { ClientRuntimeProvider } from "@/components/providers/ClientRuntimeProvider";
 
@@ -178,10 +179,12 @@ export default function RootLayout({
           <Suspense fallback={<div className="min-h-dvh w-full" />}>
             <NuqsAdapter>
               <OverlayProvider>
-                <FabnowLiveProvider>
-                  {children}
-                  {modal}
-                </FabnowLiveProvider>
+                <WatchlistProvider>
+                  <FabnowLiveProvider>
+                    {children}
+                    {modal}
+                  </FabnowLiveProvider>
+                </WatchlistProvider>
               </OverlayProvider>
             </NuqsAdapter>
           </Suspense>

@@ -29,6 +29,7 @@ import {
   SparklineSvg,
 } from "./FabnowPrimitives";
 import { SupplyDemandMatrix } from "./SupplyDemandMatrix";
+import { WatchlistStrip } from "./WatchlistStrip";
 
 export interface FabnowWorkspaceProps {
   activeSection: string;
@@ -98,6 +99,9 @@ export function FabnowWorkspace({
       {/* 2. Active Section View */}
       {normalizedSection === "overview" && (
         <div className="space-y-8 sm:space-y-10">
+          {/* Personal Pinned Entity Watchlist Strip */}
+          <WatchlistStrip onOpenEntity={handleOpenEntityModal} />
+
           {/* Interactive Supply-to-Demand Allocation Matrix */}
           <SupplyDemandMatrix onSelectSection={onSelectSection} />
 

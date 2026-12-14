@@ -7,6 +7,7 @@ import {
   Card,
   EmptyState,
   IconDownload,
+  IconStar,
   Progress,
   RadialProgress,
   Tabs,
@@ -19,6 +20,7 @@ import {
   type BottleneckStageRecord,
 } from "@/lib/data/fabnow";
 import { useModal, useToast } from "@/context/OverlayContext";
+import { useWatchlist } from "@/context/WatchlistContext";
 import { useFabnowLive } from "@/context/FabnowLiveContext";
 import { triggerHaptic } from "@/lib/haptics";
 import { triggerFileDownload } from "@/lib/download";
@@ -41,13 +43,16 @@ const DOMAIN_LABELS: Record<"all" | BottleneckDomain, string> = {
 export function BottleneckMonitorPanel() {
   const { openModal, closeModal } = useModal();
   const { showToast } = useToast();
+  const { isPinned } = useWatchlist();
   const { lastSyncedAt } = useFabnowLive();
   const [domainFilter, setDomainFilter] = useState<"all" | BottleneckDomain>("all");
+  const [pinnedOnly, setPinnedOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   const filteredStages = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return BOTTLENECK_STAGES.filter((bn) => {
+      if (pinnedOnly && !isPinned(bn.slug)) return false;
       if (domainFilter !== "all" && bn.domain !== domainFilter) return false;
       if (q.length > 0) {
         const haystack = [
@@ -63,7 +68,7 @@ export function BottleneckMonitorPanel() {
       }
       return true;
     }).sort((a, b) => b.saturationPct - a.saturationPct);
-  }, [domainFilter, searchQuery]);
+  }, [pinnedOnly, isPinned, domainFilter, searchQuery]);
 
   const peakStage = useMemo(
     () => [...BOTTLENECK_STAGES].sort((a, b) => b.saturationPct - a.saturationPct)[0],
@@ -197,13 +202,36 @@ export function BottleneckMonitorPanel() {
           />
         </div>
 
-        <PanelSearchInput
-          label="병목 공정 검색"
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="공정명, 공급사, 주요 원인 검색 (예: CoWoS, HBM4, EUV)…"
-          className="w-full lg:w-80 shrink-0"
-        />
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            aria-pressed={pinnedOnly}
+            onClick={() => {
+              triggerHaptic("light");
+              setPinnedOnly((prev) => !prev);
+            }}
+            className={`pst-press min-h-[44px] px-3.5 rounded-2xl text-xs font-bold inline-flex items-center gap-1.5 border transition-colors cursor-pointer shrink-0 ${
+              pinnedOnly
+                ? "bg-primary/14 border-primary/35 text-accent-primary"
+                : "bg-base-100 border-[var(--border-control,var(--separator))] control-border text-base-content hover:border-primary"
+            }`}
+          >
+            <IconStar
+              className="w-3.5 h-3.5 shrink-0"
+              fill={pinnedOnly ? "currentColor" : "none"}
+              stroke="currentColor"
+              strokeWidth={1.9}
+            />
+            <span>관심 항목만</span>
+          </button>
+          <PanelSearchInput
+            label="병목 공정 검색"
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="공정명, 공급사, 주요 원인 검색 (예: CoWoS, HBM4, EUV)…"
+            className="w-full sm:w-72 shrink-0"
+          />
+        </div>
       </div>
 
       {/* Lead-Time Alert Callout */}
@@ -222,7 +250,7 @@ export function BottleneckMonitorPanel() {
         <EmptyState
           size="md"
           title="조건에 일치하는 병목 공정이 없습니다"
-          description="공정 도메인 탭이나 검색어를 초기화하여 전체 6대 병목 구간을 확인하세요."
+          description="공정 도메인 탭, 관심 항목 토글 또는 검색어를 초기화하여 전체 6대 병목 구간을 확인하세요."
           action={
             <Button
               size="sm"
@@ -230,6 +258,7 @@ export function BottleneckMonitorPanel() {
               className="rounded-full px-4"
               onClick={() => {
                 setDomainFilter("all");
+                setPinnedOnly(false);
                 setSearchQuery("");
               }}
             >

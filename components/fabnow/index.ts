@@ -8,3 +8,4 @@ export { DemandTrackersPanel } from "./DemandTrackersPanel";
 export { BottleneckMonitorPanel } from "./BottleneckMonitorPanel";
 export { EntityDetailModalContent } from "./EntityDetailModalContent";
 export { LiveTelemetryPanel } from "./LiveTelemetryPanel";
+export { WatchlistStrip } from "./WatchlistStrip";

@@ -5,6 +5,7 @@ import {
   Button,
   EmptyState,
   IconDownload,
+  IconStar,
   Tabs,
 } from "@/components/ui";
 import {
@@ -16,6 +17,7 @@ import {
   type DeploymentStatus,
 } from "@/lib/data/fabnow";
 import { useModal, useToast } from "@/context/OverlayContext";
+import { useWatchlist } from "@/context/WatchlistContext";
 import { useFabnowLive } from "@/context/FabnowLiveContext";
 import { triggerHaptic } from "@/lib/haptics";
 import { triggerFileDownload } from "@/lib/download";
@@ -87,9 +89,11 @@ export function DemandTrackersPanel({
 }) {
   const { openModal, closeModal } = useModal();
   const { showToast } = useToast();
+  const { isPinned } = useWatchlist();
   const { getQuoteForEntity, lastSyncedAt } = useFabnowLive();
 
   const [segment, setSegment] = useState<"all" | CustomerSegment>(initialSegment);
+  const [pinnedOnly, setPinnedOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [chartMetric, setChartMetric] = useState<"gpu" | "hbm">("gpu");
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
@@ -121,6 +125,7 @@ export function DemandTrackersPanel({
   const filteredAndSorted = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const filtered = DEMAND_CUSTOMERS.filter((cust) => {
+      if (pinnedOnly && !isPinned(cust.slug)) return false;
       if (segment !== "all" && cust.segment !== segment) return false;
       if (q.length > 0) {
         const haystack = [
@@ -146,7 +151,7 @@ export function DemandTrackersPanel({
       }
       return sortDirection === "ascending" ? cmp : -cmp;
     });
-  }, [segment, searchQuery, sortKey, sortDirection]);
+  }, [pinnedOnly, isPinned, segment, searchQuery, sortKey, sortDirection]);
 
   const aggregateStats = useMemo(() => {
     const count = filteredAndSorted.length;
@@ -369,13 +374,36 @@ export function DemandTrackersPanel({
           />
         </div>
 
-        <PanelSearchInput
-          label="AI 수요처 검색"
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="기관명, GPU 클러스터, 공급사 검색 (예: OpenAI, GB200)…"
-          className="w-full lg:w-80 shrink-0"
-        />
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            aria-pressed={pinnedOnly}
+            onClick={() => {
+              triggerHaptic("light");
+              setPinnedOnly((prev) => !prev);
+            }}
+            className={`pst-press min-h-[44px] px-3.5 rounded-2xl text-xs font-bold inline-flex items-center gap-1.5 border transition-colors cursor-pointer shrink-0 ${
+              pinnedOnly
+                ? "bg-primary/14 border-primary/35 text-accent-primary"
+                : "bg-base-100 border-[var(--border-control,var(--separator))] control-border text-base-content hover:border-primary"
+            }`}
+          >
+            <IconStar
+              className="w-3.5 h-3.5 shrink-0"
+              fill={pinnedOnly ? "currentColor" : "none"}
+              stroke="currentColor"
+              strokeWidth={1.9}
+            />
+            <span>관심 항목만</span>
+          </button>
+          <PanelSearchInput
+            label="AI 수요처 검색"
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="기관명, GPU 클러스터, 공급사 검색 (예: OpenAI, GB200)…"
+            className="w-full sm:w-72 shrink-0"
+          />
+        </div>
       </div>
 
       {/* Aggregate Segment Summary Bar */}
@@ -662,6 +690,7 @@ export function DemandTrackersPanel({
               className="rounded-full px-4"
               onClick={() => {
                 setSegment("all");
+                setPinnedOnly(false);
                 setSearchQuery("");
               }}
             >
