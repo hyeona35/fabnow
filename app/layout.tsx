@@ -5,6 +5,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import "./globals.css";
 import { OverlayProvider } from "@/context/OverlayContext";
 import { WatchlistProvider } from "@/context/WatchlistContext";
+import { CompareProvider } from "@/context/CompareContext";
 import { FabnowLiveProvider } from "@/context/FabnowLiveContext";
 import { ClientRuntimeProvider } from "@/components/providers/ClientRuntimeProvider";
 
@@ -180,10 +181,12 @@ export default function RootLayout({
             <NuqsAdapter>
               <OverlayProvider>
                 <WatchlistProvider>
-                  <FabnowLiveProvider>
-                    {children}
-                    {modal}
-                  </FabnowLiveProvider>
+                  <CompareProvider>
+                    <FabnowLiveProvider>
+                      {children}
+                      {modal}
+                    </FabnowLiveProvider>
+                  </CompareProvider>
                 </WatchlistProvider>
               </OverlayProvider>
             </NuqsAdapter>

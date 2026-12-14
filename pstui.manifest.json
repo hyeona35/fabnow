@@ -3,7 +3,7 @@
   "name": "pstui",
   "version": "0.2.0",
   "description": "Semiconductor Fab Supply & Frontier/Neocloud AI Demand Intelligence — built on pstui, Next.js 16, Tailwind CSS v4, DaisyUI 5, and Cloudflare Workers (vinext)",
-  "generatedAt": "2026-12-14T10:18:29.180Z",
+  "generatedAt": "2026-12-14T10:28:03.042Z",
   "framework": {
     "next": "16.4.3",
     "react": "^19.3.1",
