@@ -18,10 +18,12 @@ import {
 import { useModal, useToast } from "@/context/OverlayContext";
 import { useFabnowLive } from "@/context/FabnowLiveContext";
 import { triggerHaptic } from "@/lib/haptics";
+import { triggerFileDownload } from "@/lib/download";
 import { EntityDetailModalContent } from "./EntityDetailModalContent";
 import {
   EntityActionLinks,
   EntityMonogram,
+  PanelSearchInput,
   RiskBadge,
   SignedDelta,
   SortableTh,
@@ -63,19 +65,6 @@ const COMPANY_OPTIONS: Array<"all" | FabCompany> = [
   "Intel Foundry",
 ];
 
-function triggerFileDownload(filename: string, content: string, mimeType: string) {
-  if (typeof window === "undefined") return;
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
-}
-
 export function FabShipmentsPanel() {
   const { openModal, closeModal } = useModal();
   const { showToast } = useToast();
@@ -83,6 +72,7 @@ export function FabShipmentsPanel() {
 
   const [selectedCategory, setSelectedCategory] = useState<"all" | FabCategory>("all");
   const [selectedCompany, setSelectedCompany] = useState<"all" | FabCompany>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [sortKey, setSortKey] = useState<FabSortKey>("monthlyOutputValue");
   const [sortDirection, setSortDirection] = useState<"ascending" | "descending">(
     "descending"
@@ -109,12 +99,27 @@ export function FabShipmentsPanel() {
   };
 
   const filteredAndSorted = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     const filtered = FAB_SHIPMENTS.filter((row) => {
       if (selectedCategory !== "all" && row.category !== selectedCategory) {
         return false;
       }
       if (selectedCompany !== "all" && row.company !== selectedCompany) {
         return false;
+      }
+      if (q.length > 0) {
+        const haystack = [
+          row.company,
+          row.companyKo,
+          row.nodeOrProduct,
+          row.lineName,
+          row.primarySites,
+          row.bottleneckStage,
+          ...row.keyCustomers,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
       }
       return true;
     });
@@ -130,7 +135,7 @@ export function FabShipmentsPanel() {
     });
 
     return sorted;
-  }, [selectedCategory, selectedCompany, sortKey, sortDirection]);
+  }, [selectedCategory, selectedCompany, searchQuery, sortKey, sortDirection]);
 
   const handleDownloadCsv = () => {
     triggerHaptic("medium");
@@ -261,32 +266,41 @@ export function FabShipmentsPanel() {
           />
         </div>
 
-        <div
-          role="group"
-          aria-label="반도체 제조사 필터"
-          className="flex flex-wrap items-center gap-2"
-        >
-          {COMPANY_OPTIONS.map((comp) => {
-            const isActive = selectedCompany === comp;
-            return (
-              <button
-                key={comp}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => {
-                  triggerHaptic("light");
-                  setSelectedCompany(comp);
-                }}
-                className={`btn btn-xs rounded-full px-3.5 pst-press font-semibold ${
-                  isActive
-                    ? "btn-primary text-primary-content"
-                    : "btn-ghost border border-[var(--border-control,var(--separator))] control-border text-base-content"
-                }`}
-              >
-                {comp === "all" ? "전체 제조사" : comp}
-              </button>
-            );
-          })}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 min-w-0 flex-1 xl:justify-end">
+          <div
+            role="group"
+            aria-label="반도체 제조사 필터"
+            className="flex flex-wrap items-center gap-2"
+          >
+            {COMPANY_OPTIONS.map((comp) => {
+              const isActive = selectedCompany === comp;
+              return (
+                <button
+                  key={comp}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    triggerHaptic("light");
+                    setSelectedCompany(comp);
+                  }}
+                  className={`btn btn-xs rounded-full px-3.5 pst-press font-semibold ${
+                    isActive
+                      ? "btn-primary text-primary-content"
+                      : "btn-ghost border border-[var(--border-control,var(--separator))] control-border text-base-content"
+                  }`}
+                >
+                  {comp === "all" ? "전체 제조사" : comp}
+                </button>
+              );
+            })}
+          </div>
+          <PanelSearchInput
+            label="팹 출하 라인 검색"
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="노드, 거점, 고객사 검색 (예: N2, HBM4)…"
+            className="w-full sm:w-64 shrink-0"
+          />
         </div>
       </div>
 
@@ -300,7 +314,7 @@ export function FabShipmentsPanel() {
         <EmptyState
           size="md"
           title="조건에 일치하는 팹 출하 라인이 없습니다"
-          description="공급사·공정 필터를 초기화하여 전체 10개 핵심 라인을 확인해 보세요."
+          description="공급사·공정 필터나 검색어를 초기화하여 전체 10개 핵심 라인을 확인해 보세요."
           action={
             <Button
               size="sm"
@@ -309,6 +323,7 @@ export function FabShipmentsPanel() {
               onClick={() => {
                 setSelectedCategory("all");
                 setSelectedCompany("all");
+                setSearchQuery("");
               }}
             >
               필터 초기화
