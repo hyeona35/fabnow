@@ -106,6 +106,14 @@ This version has breaking changes — APIs, conventions, and file structure may 
      - 29개 코어 파일의 SHA-256 해시를 추적하는 공식 무결성 매니페스트 `pstui.manifest.json` 완비.
      - 독립형 디자인 토큰 스타일시트 `styles/pstui-tokens.css` 및 `package.json` 공식 서브패스 `exports` 매핑 규격화.
 
+8. **인텔리전스 워크벤치 고도화 및 라이브 UI/UX 감사 완료 (v0.3.0 Intelligence Suite)**:
+   - **전역 커맨드 팔레트 (`⌘K` / `Ctrl+K`) 및 테마 영속화**: `AppShell.tsx`에 `CommandMenu` 지연 로딩·단축키 바인딩 및 `FloatingNavbar`/`RevealMenu` 검색 트리거 연동 완료. `localStorage`(`fabnow:theme`) 기반 다크/라이트 모드 영속화 및 크로스탭 동기화(`useSyncExternalStore`) 적용.
+   - **패널 통합 검색 및 전체 CSV/JSON 내보내기**: `FabnowPrimitives.tsx`의 접근성 준수 `PanelSearchInput`과 공용 `lib/download.ts`를 통해 파운드리(`FabShipmentsPanel`), AI 수요처(`DemandTrackersPanel`), 병목 모니터(`BottleneckMonitorPanel`) 전 패널에 실시간 검색 및 CSV/JSON 내보내기 완비.
+   - **개인화 엔티티 워치리스트 (`WatchlistContext`, `WatchlistStrip`)**: 26개 전체 엔티티를 `localStorage`(`fabnow:watchlist`)에 영속 저장하고 실행 취소(Undo) 토스트, 추천 프리셋 3종, 패널별 `"관심 항목만"` 필터 및 `⌘K` 최상단 `"관심 워치리스트"` 노출 지원.
+   - **반도체·AI 엔티티 나란히 비교 워크벤치 (`CompareContext`, `CompareFloatingTray`, `EntityCompareModalContent`)**: 최대 3개 팹 또는 AI 수요처를 하단 Liquid Glass 플로팅 트레이(`CompareFloatingTray`)에 담아 6분기 다중 궤적 SVG 차트(색상+선 패턴 비색상 단서 병행) 및 구조화 비교표·추천 프리셋 4종으로 비교.
+   - **What-If 반도체 수급 시나리오 시뮬레이터 (`lib/data/scenarioSimulator.ts`, `ScenarioSimulatorPanel`)**: CoWoS-L 증설, HBM4 수율, 선단 웨이퍼 가동률, AI 수요 증감 4개 레버(`Slider` + 숫자 입력/스텝퍼)와 프리셋 4종으로 예상 충족률, 리드타임 변화, GPU/HBM 수급 균형 및 상위 4개 영향 수요처를 실시간 예측하고 시나리오 JSON 내보내기 지원.
+   - **컨텍스트 계층 안정화 및 실기 브라우저 UI/UX 감사 통과**: `app/layout.tsx`에서 `WatchlistProvider` → `CompareProvider` → `OverlayProvider`(`ToastBridgeListener`) 순으로 계층을 정렬하여 모달 내부 컨텍스트 크래시를 원천 해소하고, 데스크톱(1280×900)·모바일(390×844) 라이트/다크 모드 실기 브라우저 검증을 통해 모바일 `FloatingNavbar` 겹침 0건, 모든 인터랙티브 버튼 `>= 44×44px` 터치 영역, 문서 수평 오버플로 0px, 콘솔/Hydration 오류 0건 달성.
+
 
 ---
 

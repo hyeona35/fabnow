@@ -904,7 +904,7 @@ export function FloatingNavbar({
               "clamp(0px, calc((min(64rem, 100vw - 2rem) - 48rem) / 2), 8rem)",
           } as React.CSSProperties
         }
-        className="pointer-events-auto h-14 p-1.5 rounded-full w-full max-w-5xl relative grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-1.5 sm:gap-2"
+        className="pointer-events-auto h-14 p-1.5 rounded-full w-full max-w-5xl relative flex items-center justify-between lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] gap-1.5 sm:gap-2"
       >
         {/* GPU-composited Liquid Glass Capsule Shells (zero layout-shift on scroll compacting) */}
         <span
@@ -1096,7 +1096,7 @@ export function FloatingNavbar({
               }}
               title="빠른 검색 및 커맨드 팔레트 (⌘K / Ctrl+K)"
               aria-label="빠른 검색 및 커맨드 팔레트 열기"
-              className="group pst-press h-11 w-11 min-w-[44px] min-h-[44px] rounded-full border control-border border-[var(--border-control,rgba(80,70,95,0.35))] bg-base-100/80 hover:bg-base-100 text-base-content inline-flex items-center justify-center transition-colors cursor-pointer"
+              className="hidden sm:inline-flex group pst-press h-11 w-11 min-w-[44px] min-h-[44px] rounded-full border control-border border-[var(--border-control,rgba(80,70,95,0.35))] bg-base-100/80 hover:bg-base-100 text-base-content items-center justify-center transition-colors cursor-pointer"
             >
               <IconSearch className="w-4 h-4 shrink-0" />
             </button>
@@ -1309,7 +1309,7 @@ export function RevealMenu({
               : "translate3d(0, -6px, 0)",
             willChange: "clip-path, opacity, transform",
           }}
-          className="reveal-panel pointer-events-auto w-full max-w-5xl liquid-glass-elevated rounded-[28px] p-3 sm:p-4 shadow-2xl border control-border border-[var(--border-control,rgba(80,70,95,0.28))] overscroll-contain max-h-[calc(100dvh-96px)] overflow-y-auto touch-pan-y transition-[clip-path,opacity,transform] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-opacity motion-reduce:transform-none motion-reduce:[clip-path:none!important]"
+          className="reveal-panel pointer-events-auto w-full max-w-5xl liquid-glass-elevated rounded-[28px] p-3 pb-5 sm:p-4 sm:pb-5 shadow-2xl border control-border border-[var(--border-control,rgba(80,70,95,0.28))] overscroll-contain max-h-[calc(100dvh-96px)] overflow-y-auto touch-pan-y transition-[clip-path,opacity,transform] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-opacity motion-reduce:transform-none motion-reduce:[clip-path:none!important]"
         >
           {/* Panel Header */}
           <div

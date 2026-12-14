@@ -121,10 +121,10 @@ export function WatchlistStrip({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Button
             size="xs"
-            variant="soft"
+            variant="outline"
             opensModal
             leadingIcon={<IconChart className="w-3.5 h-3.5" />}
-            className="rounded-full px-3.5"
+            className="rounded-full px-3.5 border-[var(--border-control,var(--separator))] control-border bg-base-100 text-base-content"
             onClick={handleOpenCompareWorkbench}
           >
             나란히 비교
@@ -182,7 +182,7 @@ export function WatchlistStrip({
                       triggerHaptic("selection");
                       onOpenEntity(entity.slug, entity.title, entity.subtitle);
                     }}
-                    className="flex items-center gap-2.5 min-w-0 flex-1 text-start cursor-pointer group"
+                    className="min-h-[44px] flex items-center gap-2.5 min-w-0 flex-1 text-start cursor-pointer group"
                   >
                     <EntityMonogram name={entity.title} size="sm" />
                     <div className="min-w-0">
@@ -207,7 +207,7 @@ export function WatchlistStrip({
                     onClick={() => togglePin(entity.slug, entity.title)}
                     aria-label={`${entity.title} 워치리스트에서 제거`}
                     title="워치리스트에서 제거"
-                    className="pst-press -mt-1 -me-1 min-w-[36px] min-h-[36px] rounded-xl inline-flex items-center justify-center hover:bg-base-content/10 text-base-content/70 hover:text-base-content transition-colors cursor-pointer shrink-0"
+                    className="pst-press -mt-1.5 -me-1.5 min-w-[44px] min-h-[44px] rounded-xl inline-flex items-center justify-center hover:bg-base-content/10 text-base-content/70 hover:text-base-content transition-colors cursor-pointer shrink-0"
                   >
                     <IconXMark className="w-3.5 h-3.5" />
                   </button>
@@ -227,7 +227,7 @@ export function WatchlistStrip({
                 </div>
 
                 <div
-                  className="flex items-center justify-between gap-2 pt-2 border-t"
+                  className="flex items-center justify-between gap-2 pt-1 border-t"
                   style={{ borderColor: "var(--separator)" }}
                 >
                   <RiskBadge risk={entity.riskLevel} size="xs" />
@@ -237,7 +237,7 @@ export function WatchlistStrip({
                       triggerHaptic("selection");
                       onOpenEntity(entity.slug, entity.title, entity.subtitle);
                     }}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-accent-primary hover:underline cursor-pointer"
+                    className="pst-press min-h-[44px] px-2.5 -my-1.5 -me-2 rounded-xl inline-flex items-center gap-1 text-xs font-bold text-accent-primary hover:underline cursor-pointer"
                   >
                     <span>상세…</span>
                     <IconArrowUpRight className="w-3.5 h-3.5" />

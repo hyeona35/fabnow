@@ -8,7 +8,7 @@ import React, {
   useState,
 } from "react";
 import { getEntityBySlug } from "@/lib/data/fabnow";
-import { useToast } from "@/context/OverlayContext";
+import { emitToast } from "@/lib/toastBridge";
 import { triggerHaptic } from "@/lib/haptics";
 
 export type ComparableEntityKind = "fab" | "customer";
@@ -62,7 +62,6 @@ export interface CompareContextValue {
 const CompareContext = createContext<CompareContextValue | null>(null);
 
 export function CompareProvider({ children }: { children: React.ReactNode }) {
-  const { showToast } = useToast();
   const [compareSlugs, setCompareSlugs] = useState<string[]>([]);
   const [compareKind, setCompareKind] = useState<ComparableEntityKind | null>(
     null
@@ -95,7 +94,7 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
         setCompareKind(entity.kind);
         setCompareSlugs([slug]);
         triggerHaptic("selection");
-        showToast({
+        emitToast({
           title: "비교 카테고리 전환됨",
           description: `${
             entity.kind === "fab" ? "팹·메모리 출하" : "AI 수요처"
@@ -107,7 +106,7 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
 
       if (compareSlugs.length >= MAX_COMPARE_ITEMS) {
         triggerHaptic("error");
-        showToast({
+        emitToast({
           title: `최대 ${MAX_COMPARE_ITEMS}개까지 비교 가능합니다`,
           description:
             "하단 비교 트레이에서 기존 항목을 하나 제거한 뒤 추가해 주세요.",
@@ -120,7 +119,7 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
       setCompareSlugs((prev) => [...prev, slug]);
       triggerHaptic("selection");
     },
-    [compareKind, compareSlugs, showToast]
+    [compareKind, compareSlugs]
   );
 
   const removeCompare = useCallback((slug: string) => {
@@ -132,20 +131,17 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
     triggerHaptic("light");
   }, []);
 
-  const applyComparePreset = useCallback(
-    (preset: ComparePreset) => {
-      setCompareKind(preset.kind);
-      setCompareSlugs(preset.slugs.slice(0, MAX_COMPARE_ITEMS));
-      triggerHaptic("selection");
-      showToast({
-        title: `${preset.label} 프리셋 로드됨`,
-        description: `${preset.slugs.length}개 엔티티 비교가 준비되었습니다.`,
-        variant: "info",
-        durationMs: 2200,
-      });
-    },
-    [showToast]
-  );
+  const applyComparePreset = useCallback((preset: ComparePreset) => {
+    setCompareKind(preset.kind);
+    setCompareSlugs(preset.slugs.slice(0, MAX_COMPARE_ITEMS));
+    triggerHaptic("selection");
+    emitToast({
+      title: `${preset.label} 프리셋 로드됨`,
+      description: `${preset.slugs.length}개 엔티티 비교가 준비되었습니다.`,
+      variant: "info",
+      durationMs: 2200,
+    });
+  }, []);
 
   const clearCompare = useCallback(() => {
     setCompareSlugs([]);
