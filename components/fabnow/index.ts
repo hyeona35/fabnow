@@ -11,3 +11,4 @@ export { LiveTelemetryPanel } from "./LiveTelemetryPanel";
 export { WatchlistStrip } from "./WatchlistStrip";
 export { CompareFloatingTray } from "./CompareFloatingTray";
 export { EntityCompareModalContent } from "./EntityCompareModalContent";
+export { ScenarioSimulatorPanel } from "./ScenarioSimulatorPanel";
