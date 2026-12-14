@@ -1,8 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useId } from "react";
 import Link from "next/link";
-import { Button, IconArrowUpRight, IconSort } from "@/components/ui";
+import {
+  Button,
+  IconArrowUpRight,
+  IconSearch,
+  IconSort,
+  IconXMark,
+} from "@/components/ui";
 import { triggerHaptic } from "@/lib/haptics";
 
 export type RiskLevelType = "tight" | "constrained" | "balanced";
@@ -358,3 +364,65 @@ export function EntityActionLinks({
     </div>
   );
 }
+
+/**
+ * Compact, accessible inline search field for fabnow data panels.
+ * Strictly includes an explicit associated <label>, >= 44px height,
+ * inline glyph alignment, and instant clear (X) button.
+ */
+export function PanelSearchInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  className = "",
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  placeholder: string;
+  className?: string;
+}) {
+  const inputId = useId();
+
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <label htmlFor={inputId} className="sr-only">
+        {label}
+      </label>
+      <div className="relative flex items-center h-11 min-h-[44px] rounded-2xl bg-base-100 border border-[var(--border-control,var(--separator))] control-border focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all px-3.5 gap-2.5">
+        <span
+          aria-hidden="true"
+          className="shrink-0 inline-flex items-center justify-center"
+          style={{ color: "var(--label-secondary)" }}
+        >
+          <IconSearch className="w-4 h-4" />
+        </span>
+        <input
+          id={inputId}
+          type="search"
+          inputMode="search"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          autoComplete="off"
+          className="w-full min-w-0 bg-transparent border-0 outline-none text-xs sm:text-[13px] font-medium text-base-content placeholder:text-[var(--label-tertiary)] [&::-webkit-search-cancel-button]:hidden"
+        />
+        {value.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic("light");
+              onChange("");
+            }}
+            aria-label={`${label} 입력 지우기`}
+            className="pst-press -me-1.5 min-w-[36px] min-h-[36px] rounded-xl inline-flex items-center justify-center hover:bg-base-content/10 text-base-content transition-colors cursor-pointer shrink-0"
+          >
+            <IconXMark className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+

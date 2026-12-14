@@ -4,21 +4,26 @@ import React, { useMemo, useState } from "react";
 import {
   Button,
   EmptyState,
+  IconDownload,
   Tabs,
 } from "@/components/ui";
 import {
+  DATA_SYNC_LABEL,
   DEMAND_CUSTOMERS,
+  buildFabnowCsvReport,
   type CustomerSegment,
   type DemandCustomerRecord,
   type DeploymentStatus,
 } from "@/lib/data/fabnow";
-import { useModal } from "@/context/OverlayContext";
+import { useModal, useToast } from "@/context/OverlayContext";
 import { useFabnowLive } from "@/context/FabnowLiveContext";
 import { triggerHaptic } from "@/lib/haptics";
+import { triggerFileDownload } from "@/lib/download";
 import { EntityDetailModalContent } from "./EntityDetailModalContent";
 import {
   EntityActionLinks,
   EntityMonogram,
+  PanelSearchInput,
   SignedDelta,
   SortableTh,
 } from "./FabnowPrimitives";
@@ -81,9 +86,11 @@ export function DemandTrackersPanel({
   initialSegment?: "all" | CustomerSegment;
 }) {
   const { openModal, closeModal } = useModal();
-  const { getQuoteForEntity } = useFabnowLive();
+  const { showToast } = useToast();
+  const { getQuoteForEntity, lastSyncedAt } = useFabnowLive();
 
   const [segment, setSegment] = useState<"all" | CustomerSegment>(initialSegment);
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [chartMetric, setChartMetric] = useState<"gpu" | "hbm">("gpu");
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<DemandSortKey>("monthlyGpuEquivalentK");
@@ -112,8 +119,21 @@ export function DemandTrackersPanel({
   };
 
   const filteredAndSorted = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     const filtered = DEMAND_CUSTOMERS.filter((cust) => {
       if (segment !== "all" && cust.segment !== segment) return false;
+      if (q.length > 0) {
+        const haystack = [
+          cust.name,
+          cust.nameKo,
+          cust.focusCompute,
+          ...cust.preferredNodes,
+          ...cust.primarySuppliers,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
       return true;
     });
 
@@ -126,7 +146,7 @@ export function DemandTrackersPanel({
       }
       return sortDirection === "ascending" ? cmp : -cmp;
     });
-  }, [segment, sortKey, sortDirection]);
+  }, [segment, searchQuery, sortKey, sortDirection]);
 
   const aggregateStats = useMemo(() => {
     const count = filteredAndSorted.length;
@@ -203,6 +223,42 @@ export function DemandTrackersPanel({
     "2026 Q2",
   ];
 
+  const handleDownloadCsv = () => {
+    triggerHaptic("medium");
+    const dateStamp = (lastSyncedAt ?? new Date().toISOString()).slice(0, 10);
+    const filename = `fabnow-supply-demand-${dateStamp}.csv`;
+    triggerFileDownload(filename, buildFabnowCsvReport(), "text/csv;charset=utf-8");
+    showToast({
+      title: "CSV 리포트 다운로드 완료",
+      description: `${filename} (공급망·수요·병목 전체 26개 엔티티 포함)`,
+      variant: "success",
+    });
+  };
+
+  const handleDownloadJson = () => {
+    triggerHaptic("medium");
+    const syncedStamp = lastSyncedAt ?? new Date().toISOString();
+    const dateStamp = syncedStamp.slice(0, 10);
+    const payload = JSON.stringify(
+      {
+        asOf: DATA_SYNC_LABEL,
+        syncedAt: syncedStamp,
+        filters: { segment, query: searchQuery.trim() || undefined },
+        count: filteredAndSorted.length,
+        customers: filteredAndSorted,
+      },
+      null,
+      2
+    );
+    const filename = `fabnow-demand-${segment}-${dateStamp}.json`;
+    triggerFileDownload(filename, payload, "application/json;charset=utf-8");
+    showToast({
+      title: "JSON AI 수요 리포트 저장됨",
+      description: `${filename} (${filteredAndSorted.length}개 수요처 데이터)`,
+      variant: "success",
+    });
+  };
+
   const openCustomerModal = (cust: DemandCustomerRecord) => {
     triggerHaptic("selection");
     openModal({
@@ -270,7 +326,31 @@ export function DemandTrackersPanel({
           </p>
         </div>
 
-        <div className="w-full xl:w-auto max-w-full overflow-x-auto pb-1 xl:pb-0 min-w-0 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Button
+            size="sm"
+            variant="outline"
+            className="rounded-full px-4 border-[var(--border-control,var(--separator))] control-border"
+            leadingIcon={<IconDownload className="w-4 h-4" />}
+            onClick={handleDownloadCsv}
+          >
+            CSV 리포트
+          </Button>
+          <Button
+            size="sm"
+            variant="soft"
+            className="rounded-full px-4"
+            leadingIcon={<IconDownload className="w-4 h-4" />}
+            onClick={handleDownloadJson}
+          >
+            JSON 내보내기
+          </Button>
+        </div>
+      </div>
+
+      {/* Segment Switcher & Instant Search */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div className="w-full lg:w-auto max-w-full overflow-x-auto pb-1 lg:pb-0 min-w-0 shrink-0">
           <Tabs
             variant="segmented"
             size="sm"
@@ -288,6 +368,14 @@ export function DemandTrackersPanel({
             className="min-w-[360px] sm:min-w-0 sm:w-[400px] shrink-0"
           />
         </div>
+
+        <PanelSearchInput
+          label="AI 수요처 검색"
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="기관명, GPU 클러스터, 공급사 검색 (예: OpenAI, GB200)…"
+          className="w-full lg:w-80 shrink-0"
+        />
       </div>
 
       {/* Aggregate Segment Summary Bar */}
@@ -566,7 +654,7 @@ export function DemandTrackersPanel({
         <EmptyState
           size="md"
           title="조건에 일치하는 AI 수요처가 없습니다"
-          description="세그먼트 필터를 초기화하여 프론티어 랩 및 네오클라우드 전체 목록을 확인하세요."
+          description="세그먼트 필터나 검색어를 초기화하여 프론티어 랩 및 네오클라우드 전체 목록을 확인하세요."
           action={
             <Button
               size="sm"
@@ -574,6 +662,7 @@ export function DemandTrackersPanel({
               className="rounded-full px-4"
               onClick={() => {
                 setSegment("all");
+                setSearchQuery("");
               }}
             >
               전체 수요처 보기

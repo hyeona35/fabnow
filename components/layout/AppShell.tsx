@@ -34,6 +34,14 @@ const OfflineBanner = dynamic(
   { ssr: false }
 );
 
+const CommandMenu = dynamic(
+  () => import("@/components/ui/CommandMenu").then((mod) => mod.CommandMenu),
+  { ssr: false }
+);
+
+const THEME_STORAGE_KEY = "fabnow:theme";
+const THEME_EVENT = "fabnow:theme-change";
+
 function subscribeColorScheme(onStoreChange: () => void): () => void {
   if (typeof window === "undefined" || !window.matchMedia) {
     return () => {};
@@ -54,6 +62,36 @@ function getColorSchemeSnapshot(): "light" | "dark" {
 
 function getColorSchemeServerSnapshot(): "light" | "dark" {
   return "light";
+}
+
+function subscribeThemeOverride(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (ev: StorageEvent) => {
+    if (ev.key === null || ev.key === THEME_STORAGE_KEY) {
+      onStoreChange();
+    }
+  };
+  const onLocal = () => onStoreChange();
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(THEME_EVENT, onLocal);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(THEME_EVENT, onLocal);
+  };
+}
+
+function getThemeOverrideSnapshot(): "light" | "dark" | null {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function getThemeOverrideServerSnapshot(): "light" | "dark" | null {
+  return null;
 }
 
 export interface SectionMeta {
@@ -214,6 +252,7 @@ export function AppShell({
     controlledOnSelectSection ?? setInternalActiveSection;
 
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
+  const [isCommandOpen, setIsCommandOpen] = useState<boolean>(false);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const menuPanelId = useId();
 
@@ -222,9 +261,11 @@ export function AppShell({
     getColorSchemeSnapshot,
     getColorSchemeServerSnapshot
   );
-  const [userThemeOverride, setUserThemeOverride] = useState<
-    "light" | "dark" | null
-  >(null);
+  const userThemeOverride = useSyncExternalStore(
+    subscribeThemeOverride,
+    getThemeOverrideSnapshot,
+    getThemeOverrideServerSnapshot
+  );
   const theme = userThemeOverride ?? osColorScheme;
 
   const { showToast } = useToast();
@@ -247,6 +288,20 @@ export function AppShell({
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
+  // Global ⌘K / Ctrl+K shortcut for CommandMenu
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        triggerHaptic("light");
+        setIsMenuOpen(false);
+        setIsCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   const handleSelectSection = useCallback(
     (sectionId: string) => {
       setActiveSection(sectionId);
@@ -255,10 +310,20 @@ export function AppShell({
     [setActiveSection]
   );
 
+  const handleOpenCommandMenu = useCallback(() => {
+    setIsMenuOpen(false);
+    setIsCommandOpen(true);
+  }, []);
+
   const toggleTheme = useCallback(
     (nextDark: boolean) => {
       const nextTheme = nextDark ? "dark" : "light";
-      setUserThemeOverride(nextTheme);
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+        window.dispatchEvent(new Event(THEME_EVENT));
+      } catch {
+        // Ignore storage restrictions
+      }
       document.documentElement.setAttribute("data-theme", nextTheme);
       triggerHaptic("selection");
       showToast({
@@ -294,6 +359,7 @@ export function AppShell({
         canInstall={canInstall}
         isInstalling={isInstalling}
         onInstall={() => void promptInstall()}
+        onOpenCommandMenu={handleOpenCommandMenu}
         liveBadgeLabel={
           sectionTitles?.overview?.badge === "LIVE" ? "LIVE" : undefined
         }
@@ -313,6 +379,7 @@ export function AppShell({
         canInstall={canInstall}
         isInstalling={isInstalling}
         onInstall={() => void promptInstall()}
+        onOpenCommandMenu={handleOpenCommandMenu}
         subtitle={subtitle}
       />
 
@@ -361,7 +428,16 @@ export function AppShell({
         </div>
       </main>
 
-      {/* 4. Real-Time Offline Detection & Background Queueing Banner */}
+      {/* 4. Power-User Command Palette (⌘K / Ctrl+K) */}
+      <CommandMenu
+        isOpen={isCommandOpen}
+        onClose={() => setIsCommandOpen(false)}
+        onSelectSection={handleSelectSection}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+
+      {/* 5. Real-Time Offline Detection & Background Queueing Banner */}
       <OfflineBanner />
     </div>
   );

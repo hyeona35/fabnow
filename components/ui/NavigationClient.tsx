@@ -18,6 +18,7 @@ import {
   IconDownload,
   IconMenuMorph,
   IconMoon,
+  IconSearch,
   IconSun,
 } from "./icons";
 
@@ -783,6 +784,8 @@ export interface FloatingNavbarProps {
   liveBadgeLabel?: string;
   /** Optional controlled compact override; defaults to RAF scroll-aware compacting. */
   isCompact?: boolean;
+  /** Optional callback to open the global CommandMenu (⌘K / Ctrl+K). */
+  onOpenCommandMenu?: () => void;
   /** Additional CSS class names on outer wrapper. */
   className?: string;
 }
@@ -810,6 +813,7 @@ export function FloatingNavbar({
   onInstall,
   liveBadgeLabel = "LIVE",
   isCompact,
+  onOpenCommandMenu,
   className = "",
 }: FloatingNavbarProps) {
   const visibleItems = useMemo(() => items.slice(0, 5), [items]);
@@ -1083,6 +1087,21 @@ export function FloatingNavbar({
             </button>
           )}
 
+          {onOpenCommandMenu && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic("light");
+                onOpenCommandMenu();
+              }}
+              title="빠른 검색 및 커맨드 팔레트 (⌘K / Ctrl+K)"
+              aria-label="빠른 검색 및 커맨드 팔레트 열기"
+              className="group pst-press h-11 w-11 min-w-[44px] min-h-[44px] rounded-full border control-border border-[var(--border-control,rgba(80,70,95,0.35))] bg-base-100/80 hover:bg-base-100 text-base-content inline-flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <IconSearch className="w-4 h-4 shrink-0" />
+            </button>
+          )}
+
           {onToggleTheme && (
             <button
               type="button"
@@ -1156,6 +1175,8 @@ export interface RevealMenuProps {
   onScrollTop?: () => void;
   /** Optional panel subtitle text. */
   subtitle?: string;
+  /** Optional callback to open the global CommandMenu (⌘K / Ctrl+K). */
+  onOpenCommandMenu?: () => void;
   /** Additional CSS class names. */
   className?: string;
 }
@@ -1180,6 +1201,7 @@ export function RevealMenu({
   onInstall,
   onScrollTop,
   subtitle = "전체 탐색 섹션 · 빠른 제어",
+  onOpenCommandMenu,
   className = "",
 }: RevealMenuProps) {
   const [prevIsOpen, setPrevIsOpen] = useState<boolean>(isOpen);
@@ -1401,6 +1423,22 @@ export function RevealMenu({
             className="reveal-item mt-3 pt-3 border-t flex flex-wrap items-center justify-between gap-2 transition-opacity duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-opacity motion-reduce:transform-none"
           >
             <div className="flex flex-wrap items-center gap-2">
+              {onOpenCommandMenu && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic("selection");
+                    onClose();
+                    onOpenCommandMenu();
+                  }}
+                  className="group pst-press min-h-[44px] px-3.5 rounded-2xl bg-base-100/85 hover:bg-base-100 border control-border border-[var(--border-control,rgba(80,70,95,0.32))] text-xs font-bold text-base-content inline-flex items-center gap-2 transition-colors cursor-pointer"
+                >
+                  <IconSearch className="w-4 h-4 shrink-0" />
+                  <span>엔티티 빠른 검색</span>
+                  <kbd className="hidden sm:inline-flex kbd kbd-xs font-mono">⌘K</kbd>
+                </button>
+              )}
+
               {onToggleTheme && (
                 <button
                   type="button"

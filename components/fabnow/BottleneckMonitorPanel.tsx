@@ -6,20 +6,26 @@ import {
   Button,
   Card,
   EmptyState,
+  IconDownload,
   Progress,
   RadialProgress,
   Tabs,
 } from "@/components/ui";
 import {
   BOTTLENECK_STAGES,
+  DATA_SYNC_LABEL,
+  buildFabnowCsvReport,
   type BottleneckDomain,
   type BottleneckStageRecord,
 } from "@/lib/data/fabnow";
-import { useModal } from "@/context/OverlayContext";
+import { useModal, useToast } from "@/context/OverlayContext";
+import { useFabnowLive } from "@/context/FabnowLiveContext";
 import { triggerHaptic } from "@/lib/haptics";
+import { triggerFileDownload } from "@/lib/download";
 import { EntityDetailModalContent } from "./EntityDetailModalContent";
 import {
   EntityActionLinks,
+  PanelSearchInput,
   RiskBadge,
   SignedDelta,
 } from "./FabnowPrimitives";
@@ -34,19 +40,71 @@ const DOMAIN_LABELS: Record<"all" | BottleneckDomain, string> = {
 
 export function BottleneckMonitorPanel() {
   const { openModal, closeModal } = useModal();
+  const { showToast } = useToast();
+  const { lastSyncedAt } = useFabnowLive();
   const [domainFilter, setDomainFilter] = useState<"all" | BottleneckDomain>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   const filteredStages = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return BOTTLENECK_STAGES.filter((bn) => {
       if (domainFilter !== "all" && bn.domain !== domainFilter) return false;
+      if (q.length > 0) {
+        const haystack = [
+          bn.stageName,
+          bn.stageNameKo,
+          bn.mitigationKo,
+          ...bn.primarySuppliers,
+          ...bn.primaryDrivers,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
       return true;
     }).sort((a, b) => b.saturationPct - a.saturationPct);
-  }, [domainFilter]);
+  }, [domainFilter, searchQuery]);
 
   const peakStage = useMemo(
     () => [...BOTTLENECK_STAGES].sort((a, b) => b.saturationPct - a.saturationPct)[0],
     []
   );
+
+  const handleDownloadCsv = () => {
+    triggerHaptic("medium");
+    const dateStamp = (lastSyncedAt ?? new Date().toISOString()).slice(0, 10);
+    const filename = `fabnow-supply-demand-${dateStamp}.csv`;
+    triggerFileDownload(filename, buildFabnowCsvReport(), "text/csv;charset=utf-8");
+    showToast({
+      title: "CSV 리포트 다운로드 완료",
+      description: `${filename} (공급망·수요·병목 전체 26개 엔티티 포함)`,
+      variant: "success",
+    });
+  };
+
+  const handleDownloadJson = () => {
+    triggerHaptic("medium");
+    const syncedStamp = lastSyncedAt ?? new Date().toISOString();
+    const dateStamp = syncedStamp.slice(0, 10);
+    const payload = JSON.stringify(
+      {
+        asOf: DATA_SYNC_LABEL,
+        syncedAt: syncedStamp,
+        filters: { domain: domainFilter, query: searchQuery.trim() || undefined },
+        count: filteredStages.length,
+        bottlenecks: filteredStages,
+      },
+      null,
+      2
+    );
+    const filename = `fabnow-bottlenecks-${dateStamp}.json`;
+    triggerFileDownload(filename, payload, "application/json;charset=utf-8");
+    showToast({
+      title: "JSON 병목 리포트 저장됨",
+      description: `${filename} (${filteredStages.length}개 공정 구간)`,
+      variant: "success",
+    });
+  };
 
   const openBottleneckModal = (bn: BottleneckStageRecord) => {
     triggerHaptic("selection");
@@ -95,7 +153,31 @@ export function BottleneckMonitorPanel() {
           </p>
         </div>
 
-        <div className="w-full xl:w-auto max-w-full overflow-x-auto pb-1 xl:pb-0 min-w-0 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Button
+            size="sm"
+            variant="outline"
+            className="rounded-full px-4 border-[var(--border-control,var(--separator))] control-border"
+            leadingIcon={<IconDownload className="w-4 h-4" />}
+            onClick={handleDownloadCsv}
+          >
+            CSV 리포트
+          </Button>
+          <Button
+            size="sm"
+            variant="soft"
+            className="rounded-full px-4"
+            leadingIcon={<IconDownload className="w-4 h-4" />}
+            onClick={handleDownloadJson}
+          >
+            JSON 내보내기
+          </Button>
+        </div>
+      </div>
+
+      {/* Domain Tabs & Instant Search */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div className="w-full lg:w-auto max-w-full overflow-x-auto pb-1 lg:pb-0 min-w-0 shrink-0">
           <Tabs
             variant="segmented"
             size="sm"
@@ -114,6 +196,14 @@ export function BottleneckMonitorPanel() {
             className="min-w-[480px] sm:min-w-0 sm:w-full xl:w-[540px] shrink-0"
           />
         </div>
+
+        <PanelSearchInput
+          label="병목 공정 검색"
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="공정명, 공급사, 주요 원인 검색 (예: CoWoS, HBM4, EUV)…"
+          className="w-full lg:w-80 shrink-0"
+        />
       </div>
 
       {/* Lead-Time Alert Callout */}
@@ -132,7 +222,7 @@ export function BottleneckMonitorPanel() {
         <EmptyState
           size="md"
           title="조건에 일치하는 병목 공정이 없습니다"
-          description="공정 도메인 탭을 초기화하여 전체 6대 병목 구간을 확인하세요."
+          description="공정 도메인 탭이나 검색어를 초기화하여 전체 6대 병목 구간을 확인하세요."
           action={
             <Button
               size="sm"
@@ -140,6 +230,7 @@ export function BottleneckMonitorPanel() {
               className="rounded-full px-4"
               onClick={() => {
                 setDomainFilter("all");
+                setSearchQuery("");
               }}
             >
               병목 필터 초기화
