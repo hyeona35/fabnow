@@ -438,9 +438,7 @@ export function EntityActionLinks({
   return (
     <div className="inline-flex items-center gap-1.5 shrink-0">
       <WatchlistToggleButton slug={slug} entityLabel={entityLabel} />
-      {!compact && (
-        <CompareToggleButton slug={slug} entityLabel={entityLabel} />
-      )}
+      <CompareToggleButton slug={slug} entityLabel={entityLabel} />
       <Button
         size="xs"
         variant="soft"

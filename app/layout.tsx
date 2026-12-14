@@ -8,6 +8,7 @@ import { WatchlistProvider } from "@/context/WatchlistContext";
 import { CompareProvider } from "@/context/CompareContext";
 import { FabnowLiveProvider } from "@/context/FabnowLiveContext";
 import { ClientRuntimeProvider } from "@/components/providers/ClientRuntimeProvider";
+import { ToastBridgeListener } from "@/lib/toastBridge";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || "https://fabnow.workers.dev";
@@ -179,16 +180,17 @@ export default function RootLayout({
         <ClientRuntimeProvider>
           <Suspense fallback={<div className="min-h-dvh w-full" />}>
             <NuqsAdapter>
-              <OverlayProvider>
-                <WatchlistProvider>
-                  <CompareProvider>
+              <WatchlistProvider>
+                <CompareProvider>
+                  <OverlayProvider>
+                    <ToastBridgeListener />
                     <FabnowLiveProvider>
                       {children}
                       {modal}
                     </FabnowLiveProvider>
-                  </CompareProvider>
-                </WatchlistProvider>
-              </OverlayProvider>
+                  </OverlayProvider>
+                </CompareProvider>
+              </WatchlistProvider>
             </NuqsAdapter>
           </Suspense>
         </ClientRuntimeProvider>

@@ -170,7 +170,7 @@ export function LiveTelemetryPanel() {
                     setIntervalSec(opt.value);
                   }}
                   aria-pressed={active}
-                  className={`min-h-[44px] px-3 sm:px-3.5 rounded-xl sm:rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap inline-flex items-center justify-center ${
+                  className={`min-h-[44px] min-w-[44px] px-3 sm:px-3.5 rounded-xl sm:rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap inline-flex items-center justify-center ${
                     active
                       ? "bg-primary text-primary-content shadow-xs"
                       : "text-base-content hover:bg-base-content/5"

@@ -8,7 +8,7 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import { getAllEntitySlugs } from "@/lib/data/fabnow";
-import { useToast } from "@/context/OverlayContext";
+import { emitToast } from "@/lib/toastBridge";
 import { triggerHaptic } from "@/lib/haptics";
 
 const WATCHLIST_STORAGE_KEY = "fabnow:watchlist";
@@ -98,7 +98,6 @@ export function WatchlistProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const { showToast } = useToast();
   const watchlistSlugs = useSyncExternalStore(
     subscribeWatchlist,
     getWatchlistSnapshot,
@@ -112,64 +111,58 @@ export function WatchlistProvider({
     [pinnedSet]
   );
 
-  const togglePin = useCallback(
-    (slug: string, label?: string) => {
-      if (!VALID_SLUGS.has(slug)) return;
-      const current = getWatchlistSnapshot();
-      const exists = current.includes(slug);
-      const displayLabel = label ?? slug;
+  const togglePin = useCallback((slug: string, label?: string) => {
+    if (!VALID_SLUGS.has(slug)) return;
+    const current = getWatchlistSnapshot();
+    const exists = current.includes(slug);
+    const displayLabel = label ?? slug;
 
-      if (exists) {
-        const previous = current;
-        const next = current.filter((item) => item !== slug);
-        writeWatchlist(next);
-        triggerHaptic("light");
-        showToast({
-          title: "워치리스트에서 해제됨",
-          description: displayLabel,
-          variant: "info",
-          undoLabel: "실행 취소",
-          onUndo: () => {
-            writeWatchlist(previous);
-          },
-        });
-      } else {
-        const next = [slug, ...current];
-        writeWatchlist(next);
-        triggerHaptic("selection");
-        showToast({
-          title: "워치리스트에 핀 고정됨",
-          description: `${displayLabel} · ⌘K 및 현황 상단에서 빠르게 확인할 수 있습니다.`,
-          variant: "success",
-        });
-      }
-    },
-    [showToast]
-  );
-
-  const applyPreset = useCallback(
-    (slugs: string[], presetLabel: string) => {
-      const current = getWatchlistSnapshot();
-      const merged = Array.from(
-        new Set([...slugs.filter((s) => VALID_SLUGS.has(s)), ...current])
-      );
-      writeWatchlist(merged);
-      triggerHaptic("medium");
-      showToast({
-        title: `${presetLabel} 핀 적용 완료`,
-        description: `총 ${merged.length}개 엔티티가 워치리스트에 등록되었습니다.`,
+    if (exists) {
+      const previous = current;
+      const next = current.filter((item) => item !== slug);
+      writeWatchlist(next);
+      triggerHaptic("light");
+      emitToast({
+        title: "워치리스트에서 해제됨",
+        description: displayLabel,
+        variant: "info",
+        undoLabel: "실행 취소",
+        onUndo: () => {
+          writeWatchlist(previous);
+        },
+      });
+    } else {
+      const next = [slug, ...current];
+      writeWatchlist(next);
+      triggerHaptic("selection");
+      emitToast({
+        title: "워치리스트에 핀 고정됨",
+        description: `${displayLabel} · ⌘K 및 현황 상단에서 빠르게 확인할 수 있습니다.`,
         variant: "success",
       });
-    },
-    [showToast]
-  );
+    }
+  }, []);
+
+  const applyPreset = useCallback((slugs: string[], presetLabel: string) => {
+    const current = getWatchlistSnapshot();
+    const merged = Array.from(
+      new Set([...slugs.filter((s) => VALID_SLUGS.has(s)), ...current])
+    );
+    writeWatchlist(merged);
+    triggerHaptic("medium");
+    emitToast({
+      title: `${presetLabel} 핀 적용 완료`,
+      description: `총 ${merged.length}개 엔티티가 워치리스트에 등록되었습니다.`,
+      variant: "success",
+    });
+  }, []);
 
   const clearWatchlist = useCallback(() => {
     const previous = getWatchlistSnapshot();
     if (previous.length === 0) return;
     writeWatchlist([]);
     triggerHaptic("medium");
-    showToast({
+    emitToast({
       title: "워치리스트를 비웠습니다",
       description: `${previous.length}개 핀 항목이 해제되었습니다.`,
       variant: "info",
@@ -178,7 +171,7 @@ export function WatchlistProvider({
         writeWatchlist(previous);
       },
     });
-  }, [showToast]);
+  }, []);
 
   const value = useMemo<WatchlistContextValue>(
     () => ({

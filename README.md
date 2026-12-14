@@ -6,14 +6,18 @@
 
 ## Key Capabilities & Routes
 
-- **Unified Intelligence Workbench (`/`)**: Interactive semiconductor fab capacity, Foundry/Memory/Packaging supply constraints, and Frontier Lab & Neocloud GPU cluster demand tracker (`app/page.tsx`) with live `/api/fabnow` auto-refresh controls.
+- **Unified Intelligence Workbench (`/`)**: Interactive semiconductor fab capacity, Foundry/Memory/Packaging supply constraints, and Frontier Lab & Neocloud GPU cluster demand tracker (`app/page.tsx`) with live `/api/fabnow` auto-refresh controls, instant keyword search, and CSV/JSON data export across all panels.
+- **Global Command Palette (`⌘K` / `Ctrl+K`) & Persistent Theme**: Instant keyboard-driven navigation across sections, all 26 entities, pinned Watchlist items, and What-If Scenario Simulator (`CommandMenu.tsx` + `FloatingNavbar`), with `localStorage`-persisted Light/Dark mode (`AppShell.tsx`).
+- **Personal Entity Watchlist (`WatchlistContext` + `WatchlistStrip`)**: Pin any fab line, AI lab, neocloud, or bottleneck stage into a persistent `localStorage` watchlist with cross-tab sync, Undo toasts, 1-click starter presets, and per-panel "관심 항목만" filtering.
+- **Side-by-Side Entity Comparison (`CompareContext` + `CompareFloatingTray`)**: Queue up to 3 fab lines or AI demand customers into a floating Liquid Glass bottom tray and compare them side by side with an overlaid 6-quarter multi-series SVG trajectory chart, structured comparison table, and curated presets.
+- **What-If Supply/Demand Scenario Simulator (`ScenarioSimulatorPanel`)**: Adjust CoWoS-L packaging expansion, HBM3E/HBM4 yield, leading-edge wafer capacity, and AI compute demand levers to simulate supply fulfillment %, peak bottleneck lead times, GPU/HBM balances, and Top 4 impacted customers (with JSON snapshot export).
 - **Parallel Intercepting Report Preview (`/@modal/(.)preview/[id]` & `/preview/[id]`)**: In-app modal report preview with full standalone SSR fallback across 26 tracked fab/packaging/AI entities (e.g., `/preview/tsmc-n3p-logic`, `/preview/tsmc-n2-ramp`).
 - **Progressive RSC Streaming**: Server-side telemetry metrics (`lib/server/metrics.ts`) streamed smoothly through React 19 `<Suspense>` boundaries (`StreamingSkeleton.tsx`).
 - **Installable Offline-First PWA**:
   - Full Web App Manifest (`app/manifest.ts` -> `/manifest.webmanifest` & `public/manifest.json`) with stable `id: "/"`, app shortcuts, wide/narrow Rich Install UI screenshots, SVG + PNG + maskable icons, and Apple touch icon (`public/apple-touch-icon.png`).
   - Resilient Service Worker (`public/sw.js`) with precached offline fallback (`public/offline.html`), stale-while-revalidate icons/manifest, cache-first immutable `/_next/static/` & `/assets/`, and network-first `/api/fabnow` live feed fallback caching.
   - Non-intrusive header install trigger (`AppShell.tsx` + `ClientRuntimeProvider.tsx`) supporting Web Install API (`navigator.install()`) and `beforeinstallprompt`.
-- **pstui Liquid Glass & WCAG AA/AAA Tokens**: Floating translucent chrome (`AppShell`, `Sidebar`, `TabBar`), solid content surfaces (`Card`, tables, forms), soft pastel high-contrast accents, `NanumSquareNeo` webfont, and `prefers-reduced-motion` support (`styles/pstui-tokens.css`, `DESIGN.md`).
+- **pstui Liquid Glass & WCAG AA/AAA Tokens**: Floating translucent chrome (`FloatingNavbar`, `RevealMenu`, `CompareFloatingTray`), solid content surfaces (`Card`, tables, forms), soft pastel high-contrast accents, `NanumSquareNeo` webfont, `>= 44×44px` touch targets, and `prefers-reduced-motion` support (`styles/pstui-tokens.css`, `DESIGN.md`).
 - **SEO, Feeds & Open Graph**:
   - Dynamic routes: `/robots.txt` (`app/robots.ts`), `/sitemap.xml` (`app/sitemap.ts`), `/feed.xml` (`app/feed.xml/route.ts`), `/rss.xml` (`app/rss.xml/route.ts`), `/manifest.webmanifest` (`app/manifest.ts`)
   - Static assets under `public/`: `robots.txt`, `sitemap.xml`, `manifest.json`, `offline.html`, `sw.js`, `icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `favicon.ico`, `og-image.png`, `llms.txt`, `llms-full.txt`, `humans.txt` (`public/ads.txt` is gitignored for owner-specific publisher deployment)
@@ -138,13 +142,16 @@ fabnow/
 │   ├── layout.tsx                       # Root layout & font/metadata configuration
 │   └── page.tsx                         # Main fabnow dashboard (RSC)
 ├── components/
-│   ├── fabnow/                          # Semiconductor supply & AI demand intelligence modules
-│   ├── layout/                          # AppShell, WorkbenchClient & responsive Liquid Glass chrome
+│   ├── fabnow/                          # Supply-demand matrix, WatchlistStrip, Compare workbench, ScenarioSimulator & panels
+│   ├── layout/                          # AppShell, WorkbenchClient & responsive Liquid Glass FloatingNavbar/RevealMenu
 │   ├── providers/                       # Client runtime guard & providers
-│   └── ui/                              # pstui core components
-├── context/                             # OverlayContext & shared client contexts
+│   └── ui/                              # pstui core components (including CommandMenu ⌘K)
+├── context/                             # OverlayContext, WatchlistContext, CompareContext, FabnowLiveContext
 ├── lib/
 │   ├── data/fabnow.ts                   # Tracked foundry, memory, packaging & AI demand dataset
+│   ├── data/scenarioSimulator.ts        # Deterministic What-If supply/demand simulation engine
+│   ├── download.ts                      # Shared client CSV/JSON report download helper
+│   ├── toastBridge.ts                   # Cross-provider Undo-capable toast bridge
 │   └── server/metrics.ts                # Server-only cached telemetry & KPI helpers
 ├── public/                              # robots.txt, sitemap.xml, llms.txt, llms-full.txt, humans.txt, sw.js, icons
 ├── styles/

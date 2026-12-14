@@ -252,83 +252,86 @@ export function FabShipmentsPanel() {
         </div>
       </div>
 
-      {/* Category Segmented Switcher & Supplier Filter Pills */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
-        <div className="w-full xl:w-auto max-w-full overflow-x-auto pb-1 xl:pb-0 min-w-0 shrink-0">
-          <Tabs
-            variant="segmented"
-            size="sm"
-            activeId={selectedCategory}
-            onChange={(id) => {
-              triggerHaptic("light");
-              setSelectedCategory(id as "all" | FabCategory);
-            }}
-            items={[
-              { id: "all", label: CATEGORY_LABELS.all },
-              { id: "foundry", label: CATEGORY_LABELS.foundry },
-              { id: "memory", label: CATEGORY_LABELS.memory },
-              { id: "packaging", label: CATEGORY_LABELS.packaging },
-            ]}
-            className="min-w-[420px] sm:min-w-0 sm:w-full xl:w-[480px] shrink-0"
-          />
+      {/* Category Segmented Switcher, Watchlist Toggle & Search */}
+      <div className="space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="w-full lg:w-auto max-w-full overflow-x-auto pb-1 lg:pb-0 min-w-0 shrink-0">
+            <Tabs
+              variant="segmented"
+              size="sm"
+              activeId={selectedCategory}
+              onChange={(id) => {
+                triggerHaptic("light");
+                setSelectedCategory(id as "all" | FabCategory);
+              }}
+              items={[
+                { id: "all", label: CATEGORY_LABELS.all },
+                { id: "foundry", label: CATEGORY_LABELS.foundry },
+                { id: "memory", label: CATEGORY_LABELS.memory },
+                { id: "packaging", label: CATEGORY_LABELS.packaging },
+              ]}
+              className="min-w-[420px] sm:min-w-0 sm:w-full xl:w-[460px] shrink-0"
+            />
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              aria-pressed={pinnedOnly}
+              onClick={() => {
+                triggerHaptic("light");
+                setPinnedOnly((prev) => !prev);
+              }}
+              className={`pst-press min-h-[44px] px-3.5 rounded-2xl text-xs font-bold inline-flex items-center gap-1.5 border transition-colors cursor-pointer shrink-0 ${
+                pinnedOnly
+                  ? "bg-primary/14 border-primary/35 text-accent-primary"
+                  : "bg-base-100 border-[var(--border-control,var(--separator))] control-border text-base-content hover:border-primary"
+              }`}
+            >
+              <IconStar
+                className="w-3.5 h-3.5 shrink-0"
+                fill={pinnedOnly ? "currentColor" : "none"}
+                stroke="currentColor"
+                strokeWidth={1.9}
+              />
+              <span>관심 항목만</span>
+            </button>
+            <PanelSearchInput
+              label="팹 출하 라인 검색"
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="노드, 거점, 고객사 검색 (예: N2, HBM4)…"
+              className="w-full sm:w-80 shrink-0"
+            />
+          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 min-w-0 flex-1 xl:justify-end">
-          <div
-            role="group"
-            aria-label="반도체 제조사 필터"
-            className="flex flex-wrap items-center gap-2"
-          >
-            {COMPANY_OPTIONS.map((comp) => {
-              const isActive = selectedCompany === comp;
-              return (
-                <button
-                  key={comp}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => {
-                    triggerHaptic("light");
-                    setSelectedCompany(comp);
-                  }}
-                  className={`btn btn-xs rounded-full px-3.5 pst-press font-semibold ${
-                    isActive
-                      ? "btn-primary text-primary-content"
-                      : "btn-ghost border border-[var(--border-control,var(--separator))] control-border text-base-content"
-                  }`}
-                >
-                  {comp === "all" ? "전체 제조사" : comp}
-                </button>
-              );
-            })}
-          </div>
-          <button
-            type="button"
-            aria-pressed={pinnedOnly}
-            onClick={() => {
-              triggerHaptic("light");
-              setPinnedOnly((prev) => !prev);
-            }}
-            className={`pst-press min-h-[44px] px-3.5 rounded-2xl text-xs font-bold inline-flex items-center gap-1.5 border transition-colors cursor-pointer shrink-0 ${
-              pinnedOnly
-                ? "bg-primary/14 border-primary/35 text-accent-primary"
-                : "bg-base-100 border-[var(--border-control,var(--separator))] control-border text-base-content hover:border-primary"
-            }`}
-          >
-            <IconStar
-              className="w-3.5 h-3.5 shrink-0"
-              fill={pinnedOnly ? "currentColor" : "none"}
-              stroke="currentColor"
-              strokeWidth={1.9}
-            />
-            <span>관심 항목만</span>
-          </button>
-          <PanelSearchInput
-            label="팹 출하 라인 검색"
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="노드, 거점, 고객사 검색 (예: N2, HBM4)…"
-            className="w-full sm:w-64 shrink-0"
-          />
+        <div
+          role="group"
+          aria-label="반도체 제조사 필터"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {COMPANY_OPTIONS.map((comp) => {
+            const isActive = selectedCompany === comp;
+            return (
+              <button
+                key={comp}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => {
+                  triggerHaptic("light");
+                  setSelectedCompany(comp);
+                }}
+                className={`btn btn-xs rounded-full px-3.5 pst-press font-semibold ${
+                  isActive
+                    ? "btn-primary text-primary-content"
+                    : "btn-ghost border border-[var(--border-control,var(--separator))] control-border text-base-content"
+                }`}
+              >
+                {comp === "all" ? "전체 제조사" : comp}
+              </button>
+            );
+          })}
         </div>
       </div>
 
