@@ -20,7 +20,9 @@ import {
   IconMoon,
   IconSearch,
   IconSun,
+  IconXMark,
 } from "./icons";
+import { ModalShell, type ModalShellHandle } from "./ModalShell";
 
 export interface TabBarItem {
   /** Unique item identifier. */
@@ -1512,9 +1514,10 @@ export interface PreviewModalShellProps {
 
 /**
  * Internal client dialog body mounted only while pathname matches /preview/*.
- * Mobile (< 640px): authentic Bottom Sheet with Pointer Events swipe-down + Apple momentum projection.
- * Desktop (>= 640px): elevated rounded-[28px] sheet dialog.
- * Zero body.style.overflow mutation (prevents root scrollbar CLS) via overscroll-behavior: contain.
+ * Backed by native `<dialog>` via `ModalShell` (`showModal()` top-layer rendering,
+ * background inertness, Tab/Shift+Tab trapping, Escape dismissal, and focus restoration).
+ * Renders a persistent header close button outside `<Suspense>` so focus lands inside
+ * the dialog immediately during `ModalSkeletonFallback`.
  */
 function PreviewModalContent({
   ariaLabelledBy,
@@ -1522,111 +1525,31 @@ function PreviewModalContent({
   children,
 }: PreviewModalShellProps) {
   const router = useRouter();
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  const prevFocusedRef = useRef<HTMLElement | null>(null);
-  const closingRef = useRef<boolean>(false);
-  const closeTimerRef = useRef<number | null>(null);
+  const modalRef = useRef<ModalShellHandle | null>(null);
 
-  const [phase, setPhase] = useState<"entering" | "open" | "closing">(
-    "entering"
-  );
   const [dragY, setDragY] = useState<number>(0);
   const [isDragging, setIsDragging] = useState<boolean>(false);
-  const [isDragDismissing, setIsDragDismissing] = useState<boolean>(false);
 
   const dragPointerIdRef = useRef<number | null>(null);
   const dragStartYRef = useRef<number | null>(null);
   const dragSamplesRef = useRef<Array<{ y: number; t: number }>>([]);
 
-  const handleClose = useCallback((fromDrag = false) => {
-    if (closingRef.current) return;
-    closingRef.current = true;
-    setIsDragging(false);
-    setIsDragDismissing(fromDrag);
-    if (!fromDrag) {
-      setDragY(0);
+  const navigateBack = useCallback(() => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
     }
-    setPhase("closing");
-    triggerHaptic(fromDrag ? "medium" : "light");
-
-    closeTimerRef.current = window.setTimeout(() => {
-      if (typeof window !== "undefined" && window.history.length > 1) {
-        router.back();
-      } else {
-        router.push("/");
-      }
-    }, 230);
   }, [router]);
 
-  useEffect(() => {
-    if (document.activeElement instanceof HTMLElement) {
-      prevFocusedRef.current = document.activeElement;
-    }
-
-    const openRaf = window.requestAnimationFrame(() => {
-      setPhase("open");
-    });
-
-    const focusTimer = window.setTimeout(() => {
-      const container = dialogRef.current;
-      if (!container) return;
-      const focusable = container.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      );
-      if (focusable.length > 0) {
-        focusable[0].focus();
-      } else {
-        container.focus();
-      }
-    }, 20);
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        handleClose();
-        return;
-      }
-      if (e.key === "Tab") {
-        const container = dialogRef.current;
-        if (!container) return;
-        const focusable = Array.from(
-          container.querySelectorAll<HTMLElement>(
-            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-          )
-        );
-        if (focusable.length === 0) {
-          e.preventDefault();
-          return;
-        }
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        const active = document.activeElement;
-        if (e.shiftKey && active === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && active === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.cancelAnimationFrame(openRaf);
-      window.clearTimeout(focusTimer);
-      if (closeTimerRef.current !== null) {
-        window.clearTimeout(closeTimerRef.current);
-      }
-      window.removeEventListener("keydown", handleKeyDown);
-      if (prevFocusedRef.current?.isConnected) {
-        prevFocusedRef.current.focus();
-      }
-    };
-  }, [handleClose]);
+  const handleClose = useCallback((fromDrag = false) => {
+    setIsDragging(false);
+    setDragY(0);
+    triggerHaptic(fromDrag ? "medium" : "light");
+    void modalRef.current?.close();
+  }, []);
 
   const handleDragPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (closingRef.current) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
 
     try {
@@ -1727,76 +1650,65 @@ function PreviewModalContent({
     [handleClose]
   );
 
-  const isVisible = phase === "open";
-
   return (
     <PreviewModalContext.Provider value={contextValue}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={ariaLabelledBy}
-        aria-label={ariaLabelledBy ? undefined : ariaLabel}
-        className="fixed inset-0 z-50 flex items-end justify-center p-0 pt-4 sm:items-center sm:p-4 overscroll-contain"
+      <ModalShell
+        ref={modalRef}
+        isOpen={true}
+        onClose={navigateBack}
+        ariaLabelledBy={ariaLabelledBy}
+        ariaLabel={ariaLabel}
+        panelClassName="pst-sheet-tall sm:max-w-2xl liquid-glass-elevated control-border border border-[var(--border-control,rgba(80,70,95,0.28))] shadow-2xl"
+        panelStyle={
+          isDragging || dragY !== 0
+            ? { transform: `translate3d(0, ${dragY}px, 0)` }
+            : undefined
+        }
+        panelProps={{
+          "data-dragging": isDragging ? "true" : undefined,
+        }}
       >
+        {/* Mobile Bottom Sheet Drag Handle Bar */}
         <div
-          data-state={phase === "closing" ? "closing" : "open"}
-          className={`sheet-backdrop fixed inset-0 overscroll-contain transition-[opacity,backdrop-filter] duration-240 ease-out motion-reduce:transition-opacity ${
-            isVisible ? "opacity-100" : "opacity-0"
-          }`}
-          style={{
-            backgroundColor: "var(--liquid-glass-dimming)",
-            backdropFilter: isVisible ? "blur(8px)" : "blur(0px)",
-            WebkitBackdropFilter: isVisible ? "blur(8px)" : "blur(0px)",
-          }}
-          onClick={() => handleClose(false)}
+          onPointerDown={handleDragPointerDown}
+          onPointerMove={handleDragPointerMove}
+          onPointerUp={handleDragPointerEnd}
+          onPointerCancel={handleDragPointerEnd}
           aria-hidden="true"
-        />
-        <div
-          ref={dialogRef}
-          tabIndex={-1}
-          data-state={phase === "closing" ? "closing" : "open"}
-          data-dragging={isDragging || isDragDismissing ? "true" : "false"}
-          style={
-            isDragging
-              ? {
-                  animation: "none",
-                  transform: `translate3d(0, ${dragY}px, 0)`,
-                  transition: "none",
-                }
-              : isDragDismissing
-              ? {
-                  animation: "none",
-                  transform: "translate3d(0, 100%, 0)",
-                  opacity: 0,
-                  transition:
-                    "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out",
-                }
-              : undefined
-          }
-          className={`sheet-panel relative z-10 w-full sm:max-w-2xl max-h-[93dvh] sm:max-h-[86dvh] flex flex-col overflow-hidden liquid-glass-elevated control-border border border-[var(--border-control,rgba(80,70,95,0.28))] rounded-t-[28px] sm:rounded-[28px] shadow-2xl overscroll-contain focus:outline-none transition-[transform,opacity] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-opacity motion-reduce:transform-none ${
-            isVisible
-              ? "translate-y-0 scale-100 opacity-100"
-              : "translate-y-full sm:translate-y-5 sm:scale-[0.98] opacity-0"
-          }`}
+          className="pst-sheet-header sm:hidden w-full pt-3 pb-1.5 flex justify-center touch-none select-none cursor-grab active:cursor-grabbing"
         >
-          {/* Mobile Bottom Sheet Drag Handle Bar */}
-          <div
-            onPointerDown={handleDragPointerDown}
-            onPointerMove={handleDragPointerMove}
-            onPointerUp={handleDragPointerEnd}
-            onPointerCancel={handleDragPointerEnd}
-            aria-hidden="true"
-            className="sm:hidden w-full pt-3 pb-2.5 flex justify-center shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
-          >
-            <span className="w-11 h-1.5 rounded-full bg-base-content/30 hover:bg-base-content/45 transition-colors" />
-          </div>
-
-          {/* Scrollable Sheet Content */}
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-5 pt-1 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:p-6">
-            {children}
-          </div>
+          <span className="w-11 h-1.5 rounded-full bg-base-content/30 hover:bg-base-content/45 transition-colors" />
         </div>
-      </div>
+
+        {/* Persistent Header with Keyboard-Focusable Close Button Outside <Suspense> */}
+        <div
+          className="pst-sheet-header flex items-center justify-between gap-3 px-5 pt-2 pb-3 sm:px-6 sm:pt-4 border-b"
+          style={{ borderColor: "var(--separator)" }}
+        >
+          <span
+            className="text-xs font-semibold tracking-tight"
+            style={{ color: "var(--label-secondary)" }}
+          >
+            상세 수급 리포트 프리뷰
+          </span>
+          <button
+            type="button"
+            onClick={() => handleClose(false)}
+            aria-label="모달 닫기"
+            className="pst-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-control,var(--separator))] control-border text-base-content transition-colors hover:bg-base-content/5 cursor-pointer"
+          >
+            <IconXMark className="w-5 h-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Scrollable Sheet Content */}
+        <div
+          data-sheet-body=""
+          className="pst-sheet-body px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:p-6 select-text"
+        >
+          {children}
+        </div>
+      </ModalShell>
     </PreviewModalContext.Provider>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   IconSearch,
@@ -21,6 +21,7 @@ import {
   FAB_SHIPMENTS,
   formatSignedPercent,
 } from "@/lib/data/fabnow";
+import { ModalShell, type ModalShellHandle } from "./ModalShell";
 
 export interface CommandMenuItem {
   id: string;
@@ -46,10 +47,6 @@ export interface CommandMenuProps {
   onToggleTheme: (isDark: boolean) => void;
 }
 
-type MenuPhase = "closed" | "entering" | "open" | "closing";
-
-const CLOSE_DURATION_MS = 200;
-
 export function CommandMenu({
   isOpen,
   onClose,
@@ -58,142 +55,39 @@ export function CommandMenu({
   onToggleTheme,
 }: CommandMenuProps) {
   const router = useRouter();
-  const [phase, setPhase] = useState<MenuPhase>(isOpen ? "entering" : "closed");
-  const [restoreFocusOnClose, setRestoreFocusOnClose] = useState<boolean>(true);
-  const [shouldNotifyClose, setShouldNotifyClose] = useState<boolean>(false);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
 
-  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const listboxId = useId();
+  const optionIdPrefix = useId();
+
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setQuery("");
+      setSelectedIndex(0);
+    }
+  }
+
+  const modalRef = useRef<ModalShellHandle | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-  const onCloseRef = useRef(onClose);
-
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const closeMenu = useCallback((restoreFocus = true) => {
-    setRestoreFocusOnClose(restoreFocus);
-    setShouldNotifyClose(true);
-    setPhase((prev) => (prev === "closed" || prev === "closing" ? prev : "closing"));
+    void modalRef.current?.close({ restoreFocus });
   }, []);
 
-  // Synchronize external isOpen prop with menu phase transitions
-  useEffect(() => {
-    const raf = window.requestAnimationFrame(() => {
-      if (isOpen) {
-        if (
-          !previousFocusRef.current &&
-          document.activeElement instanceof HTMLElement
-        ) {
-          previousFocusRef.current = document.activeElement;
-        }
-        setShouldNotifyClose(false);
-        setRestoreFocusOnClose(true);
-        setPhase((prev) => (prev === "open" ? "open" : "entering"));
-      } else {
-        setPhase((prev) =>
-          prev === "entering" || prev === "open" ? "closing" : prev
-        );
-      }
+  const handleSelectItem = useCallback((item: CommandMenuItem) => {
+    triggerHaptic("selection");
+    void modalRef.current?.close({
+      restoreFocus: !item.isEntityRoute,
+      immediate: true,
     });
-    return () => window.cancelAnimationFrame(raf);
-  }, [isOpen]);
-
-  // Drive entering -> open and closing -> closed lifecycle inside effects
-  useEffect(() => {
-    if (phase === "entering") {
-      if (
-        !previousFocusRef.current &&
-        document.activeElement instanceof HTMLElement &&
-        document.activeElement !== inputRef.current
-      ) {
-        previousFocusRef.current = document.activeElement;
-      }
-      inputRef.current?.focus();
-      let nestedRaf = 0;
-      const raf = window.requestAnimationFrame(() => {
-        nestedRaf = window.requestAnimationFrame(() => {
-          setPhase("open");
-          inputRef.current?.focus();
-        });
-      });
-      return () => {
-        window.cancelAnimationFrame(raf);
-        if (nestedRaf) {
-          window.cancelAnimationFrame(nestedRaf);
-        }
-      };
-    }
-
-    if (phase === "closing") {
-      const timer = window.setTimeout(() => {
-        setPhase("closed");
-        setQuery("");
-        setSelectedIndex(0);
-        const prevEl = previousFocusRef.current;
-        previousFocusRef.current = null;
-        if (restoreFocusOnClose && prevEl && prevEl.isConnected) {
-          prevEl.focus();
-        }
-        if (shouldNotifyClose) {
-          setShouldNotifyClose(false);
-          onCloseRef.current();
-        }
-      }, CLOSE_DURATION_MS);
-      return () => window.clearTimeout(timer);
-    }
-  }, [phase, restoreFocusOnClose, shouldNotifyClose]);
-
-  // Global ESC & Tab focus trap while CommandMenu is mounted
-  useEffect(() => {
-    if (phase === "closed") return;
-
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        closeMenu(true);
-        return;
-      }
-
-      if (e.key === "Tab") {
-        const container = dialogRef.current;
-        if (!container) return;
-        const focusable = Array.from(
-          container.querySelectorAll<HTMLElement>(
-            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-          )
-        );
-        if (focusable.length === 0) {
-          e.preventDefault();
-          return;
-        }
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        const active = document.activeElement as HTMLElement | null;
-        if (!active || !container.contains(active)) {
-          e.preventDefault();
-          (e.shiftKey ? last : first).focus();
-          return;
-        }
-        if (e.shiftKey && active === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && active === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleGlobalKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleGlobalKeyDown);
-    };
-  }, [phase, closeMenu]);
-
-  if (phase === "closed") return null;
+    queueMicrotask(() => {
+      item.onSelect();
+    });
+  }, []);
 
   const handleQueryChange = (val: string) => {
     setQuery(val);
@@ -343,160 +237,186 @@ export function CommandMenu({
     );
   });
 
+  const activeIndex =
+    filtered.length > 0 ? Math.min(selectedIndex, filtered.length - 1) : 0;
+  const activeOptionId =
+    filtered.length > 0
+      ? `${optionIdPrefix}-item-${filtered[activeIndex].id}`
+      : undefined;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    itemRefs.current[activeIndex]?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex, isOpen]);
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
+
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setSelectedIndex((prev) => (prev + 1) % Math.max(1, filtered.length));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setSelectedIndex(
-        (prev) => (prev - 1 + filtered.length) % Math.max(1, filtered.length)
+        (prev) =>
+          (prev - 1 + Math.max(1, filtered.length)) %
+          Math.max(1, filtered.length)
       );
     } else if (e.key === "Enter") {
-      e.preventDefault();
-      const current = filtered[selectedIndex];
-      if (current) {
-        triggerHaptic("selection");
-        current.onSelect();
-        closeMenu(!current.isEntityRoute);
+      if (e.target instanceof HTMLButtonElement) {
+        return;
       }
+      e.preventDefault();
+      const current = filtered[activeIndex];
+      if (current) {
+        handleSelectItem(current);
+      }
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      closeMenu(true);
     }
   };
 
-  const isOpenVisual = phase === "open";
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="fabnow 빠른 이동 커맨드 메뉴"
-      className="fixed inset-0 z-50 flex items-start justify-center pt-4 sm:pt-[10vh] px-3 sm:px-4 pb-[env(safe-area-inset-bottom,0px)] select-none overscroll-contain"
+    <ModalShell
+      ref={modalRef}
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="fabnow 빠른 이동 커맨드 메뉴"
+      initialFocusRef={inputRef}
+      dialogClassName="pst-sheet-command select-none"
+      panelClassName="liquid-glass-elevated border border-[var(--border-control)] shadow-2xl sm:max-w-xl"
+      panelProps={{
+        onKeyDown: handleKeyDown,
+      }}
     >
+      {/* Search Input Bar (WAI-ARIA Combobox) */}
       <div
-        className={`fixed inset-0 overscroll-contain transition-[opacity,backdrop-filter] duration-[200ms] ease-out motion-reduce:transition-opacity ${
-          isOpenVisual
-            ? "opacity-100 backdrop-blur-[4px]"
-            : "opacity-0 backdrop-blur-none"
-        }`}
-        style={{ backgroundColor: "var(--liquid-glass-dimming)" }}
-        onClick={() => closeMenu(true)}
-        aria-hidden="true"
-      />
-
-      <div
-        ref={dialogRef}
-        onKeyDown={handleKeyDown}
-        className={`relative z-10 w-full max-w-xl max-h-[90dvh] sm:max-h-[80dvh] liquid-glass-elevated rounded-[28px] shadow-2xl border border-[var(--border-control)] overflow-hidden flex flex-col transition-[transform,translate,scale,opacity] duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-opacity motion-reduce:transform-none motion-reduce:translate-y-0 motion-reduce:scale-100 ${
-          isOpenVisual
-            ? "opacity-100 translate-y-0 scale-100"
-            : "opacity-0 -translate-y-2 scale-[0.97]"
-        }`}
+        className="pst-sheet-header flex items-center gap-3 px-4 sm:px-5 py-3 border-b"
+        style={{ borderColor: "var(--separator)" }}
       >
-        {/* Search Input Bar */}
-        <div
-          className="shrink-0 flex items-center gap-3 px-4 sm:px-5 py-3.5 border-b"
-          style={{ borderColor: "var(--separator)" }}
+        <span
+          className="shrink-0 flex items-center justify-center"
+          style={{ color: "var(--label-secondary)" }}
+          aria-hidden="true"
         >
-          <span
-            className="shrink-0 flex items-center justify-center"
-            style={{ color: "var(--label-secondary)" }}
-            aria-hidden="true"
-          >
-            <IconSearch className="w-5 h-5" />
-          </span>
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => handleQueryChange(e.target.value)}
-            placeholder="TSMC, SK hynix, OpenAI, CoreWeave, CoWoS-L, HBM4 검색… (ESC 닫기)"
-            aria-label="fabnow 섹션 및 엔티티 빠른 검색"
-            className="w-full bg-transparent border-0 outline-none p-0 text-sm font-semibold text-base-content placeholder:text-[var(--label-tertiary)] focus:ring-0"
-          />
-          <button
-            type="button"
-            onClick={() => closeMenu(true)}
-            aria-label="커맨드 메뉴 닫기"
-            className="btn btn-ghost btn-circle btn-xs rounded-2xl pst-press text-base-content shrink-0"
-          >
-            <IconXMark className="w-4 h-4" />
-          </button>
-        </div>
+          <IconSearch className="w-5 h-5" />
+        </span>
+        <input
+          ref={inputRef}
+          type="text"
+          role="combobox"
+          aria-label="fabnow 섹션 및 엔티티 빠른 검색"
+          aria-expanded={isOpen}
+          aria-autocomplete="list"
+          aria-controls={listboxId}
+          aria-activedescendant={activeOptionId}
+          value={query}
+          onChange={(e) => handleQueryChange(e.target.value)}
+          placeholder="TSMC, SK hynix, OpenAI, CoreWeave, CoWoS-L, HBM4 검색… (ESC 닫기)"
+          className="w-full min-h-[44px] bg-transparent border-0 outline-none p-0 text-sm font-semibold text-base-content placeholder:text-[var(--label-tertiary)] focus:ring-0"
+        />
+        <button
+          type="button"
+          onClick={() => closeMenu(true)}
+          aria-label="커맨드 메뉴 닫기"
+          className="pst-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-base-content/75 transition-colors hover:bg-base-content/5 hover:text-base-content cursor-pointer"
+        >
+          <IconXMark className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
 
-        {/* Command Menu Results List with overscroll-contain */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2.5 space-y-1">
-          {filtered.length === 0 ? (
-            <div
-              className="py-10 text-center text-xs font-medium"
-              style={{ color: "var(--label-secondary)" }}
-            >
-              검색된 섹션 또는 반도체·AI 엔티티가 없습니다
-            </div>
-          ) : (
-            filtered.map((item, idx) => {
-              const isSelected = idx === selectedIndex;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic("selection");
-                    item.onSelect();
-                    closeMenu(!item.isEntityRoute);
-                  }}
-                  onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`w-full pst-press flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl text-start transition-all duration-150 ${
-                    isSelected
-                      ? "bg-primary/14 text-accent-primary ring-1 ring-primary/40"
-                      : "text-base-content hover:bg-base-content/6"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span className="shrink-0">{item.icon}</span>
-                    <span className="flex flex-col min-w-0">
-                      <span className="text-xs font-bold truncate">
-                        {item.title}
-                      </span>
-                      {item.subtitle && (
-                        <span
-                          className="text-[11px] font-medium truncate tabular-nums"
-                          style={{ color: "var(--label-secondary)" }}
-                        >
-                          {item.subtitle}
-                        </span>
-                      )}
+      {/* Command Menu Results List with overscroll-contain */}
+      <div
+        data-sheet-body=""
+        className="pst-sheet-body p-2.5 sm:max-h-96"
+      >
+        <div
+          id={listboxId}
+          role="listbox"
+          aria-label="fabnow 빠른 이동 검색 결과"
+          className="space-y-1"
+        >
+          {filtered.map((item, idx) => {
+            const isSelected = idx === activeIndex;
+            const optionId = `${optionIdPrefix}-item-${item.id}`;
+            return (
+              <button
+                key={item.id}
+                id={optionId}
+                ref={(el) => {
+                  itemRefs.current[idx] = el;
+                }}
+                type="button"
+                role="option"
+                tabIndex={-1}
+                aria-selected={isSelected}
+                onClick={() => handleSelectItem(item)}
+                onMouseEnter={() => setSelectedIndex(idx)}
+                className={`w-full min-h-[44px] pst-press flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl text-start transition-all duration-150 cursor-pointer ${
+                  isSelected
+                    ? "bg-primary/14 text-accent-primary ring-1 ring-primary/40"
+                    : "text-base-content hover:bg-base-content/6"
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="shrink-0">{item.icon}</span>
+                  <span className="flex flex-col min-w-0">
+                    <span className="text-xs font-bold truncate">
+                      {item.title}
                     </span>
-                  </span>
-                  <span
-                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold shrink-0 ps-2"
-                    style={{
-                      color: isSelected
-                        ? "var(--accent-primary-text)"
-                        : "var(--label-secondary)",
-                    }}
-                  >
-                    <span>{item.category}</span>
-                    {item.isEntityRoute && (
-                      <IconExternalLink className="w-3 h-3 shrink-0" />
+                    {item.subtitle && (
+                      <span
+                        className="text-[11px] font-medium truncate tabular-nums"
+                        style={{ color: "var(--label-secondary)" }}
+                      >
+                        {item.subtitle}
+                      </span>
                     )}
                   </span>
-                </button>
-              );
-            })
-          )}
+                </span>
+                <span
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold shrink-0 ps-2"
+                  style={{
+                    color: isSelected
+                      ? "var(--accent-primary-text)"
+                      : "var(--label-secondary)",
+                  }}
+                >
+                  <span>{item.category}</span>
+                  {item.isEntityRoute && (
+                    <IconExternalLink
+                      className="w-3 h-3 shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        <div
-          className="shrink-0 px-4 sm:px-5 py-2.5 border-t flex items-center justify-between text-[11px] font-medium"
-          style={{
-            borderColor: "var(--separator)",
-            color: "var(--label-secondary)",
-          }}
-        >
-          <span>↑↓ 탐색 · Enter 선택 (엔티티 클릭 시 상세 모달 열림)</span>
-          <span>ESC 닫기</span>
-        </div>
+        {filtered.length === 0 && (
+          <p
+            role="status"
+            className="py-10 text-center text-xs font-medium"
+            style={{ color: "var(--label-secondary)" }}
+          >
+            검색된 섹션 또는 반도체·AI 엔티티가 없습니다
+          </p>
+        )}
       </div>
-    </div>
+
+      <div
+        className="pst-sheet-footer px-4 sm:px-5 pt-2.5 border-t flex items-center justify-between text-[11px] font-medium"
+        style={{
+          borderColor: "var(--separator)",
+          color: "var(--label-secondary)",
+        }}
+      >
+        <span>↑↓ 탐색 · Enter 선택 (엔티티 클릭 시 상세 모달 열림)</span>
+        <span>ESC 닫기</span>
+      </div>
+    </ModalShell>
   );
 }
