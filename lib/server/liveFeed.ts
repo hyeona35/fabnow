@@ -6,8 +6,36 @@ import type {
   LiveTickerQuote,
 } from "@/lib/live/types";
 
-const TTL_SECONDS = 300;
+export const TTL_SECONDS = 300;
+export const REFRESH_COOLDOWN_SECONDS = 30;
+export const FALLBACK_TTL_SECONDS = 20;
 const FETCH_TIMEOUT_MS = 4500;
+export const MAX_QUOTE_RESPONSE_BYTES = 512 * 1024; // 512 KiB for Yahoo Finance quote JSON
+export const MAX_FEED_RESPONSE_BYTES = 1024 * 1024; // 1 MiB for RSS/Atom XML feeds
+
+export type LiveFeedCacheStatus = "hit" | "cooldown" | "coalesced" | "miss";
+
+export interface FabnowLiveTelemetryResult {
+  payload: FabnowLivePayload;
+  cacheStatus: LiveFeedCacheStatus;
+  isAllFallback: boolean;
+  remainingTtlSeconds: number;
+  cooldownRemainingSeconds: number;
+}
+
+interface CachedTelemetryEntry {
+  payload: FabnowLivePayload;
+  fetchedAtMs: number;
+  isAllFallback: boolean;
+}
+
+let cachedEntry: CachedTelemetryEntry | null = null;
+let inFlightFetch: Promise<CachedTelemetryEntry> | null = null;
+
+export function resetLiveFeedCacheForTests(): void {
+  cachedEntry = null;
+  inFlightFetch = null;
+}
 
 const TAG_MATCHERS: Array<{ tag: string; patterns: RegExp }> = [
   { tag: "TSMC", patterns: /\btsmc\b|\btaiwan semiconductor\b|\bn2\b|\bn3p\b|\bcowos\b/i },
@@ -83,21 +111,97 @@ function roundPct(value: number): number {
 }
 
 /**
- * Runtime-safe fetch wrapper compatible with both Node.js and Cloudflare Workers (`workerd`).
- * Avoids `RequestInit.cache` (which throws in workerd) and cleans up AbortController timers.
+ * Reads a Response body as UTF-8 text while enforcing a strict cumulative byte cap.
+ * Aborts the request and cancels the body stream immediately if the limit is exceeded.
  */
-async function fetchWithTimeout(
+async function readResponseTextWithLimit(
+  res: Response,
+  maxBytes: number,
+  controller: AbortController
+): Promise<string> {
+  const contentLengthHeader = res.headers.get("content-length");
+  if (contentLengthHeader) {
+    const declaredLength = Number(contentLengthHeader);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      controller.abort();
+      try {
+        await res.body?.cancel();
+      } catch {
+        // Ignore stream cancellation errors
+      }
+      throw new Error(`Upstream response exceeded ${maxBytes} bytes`);
+    }
+  }
+
+  if (!res.body) {
+    const buf = await res.arrayBuffer();
+    if (buf.byteLength > maxBytes) {
+      controller.abort();
+      throw new Error(`Upstream response exceeded ${maxBytes} bytes`);
+    }
+    return new TextDecoder().decode(buf);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  const chunks: string[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        controller.abort();
+        try {
+          await reader.cancel();
+        } catch {
+          // Ignore stream cancellation errors
+        }
+        throw new Error(`Upstream response exceeded ${maxBytes} bytes`);
+      }
+      chunks.push(decoder.decode(value, { stream: true }));
+    }
+    chunks.push(decoder.decode());
+    return chunks.join("");
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // Ignore if lock was already released
+    }
+  }
+}
+
+/**
+ * Runtime-safe fetch wrapper compatible with both Node.js and Cloudflare Workers (`workerd`).
+ * Avoids `RequestInit.cache` (which throws in workerd), keeps the AbortController timer active
+ * until response body reading finishes, and enforces a strict byte limit before parsing.
+ */
+export async function fetchTextWithTimeout(
   url: string,
   headers: Record<string, string>,
+  maxBytes: number,
   timeoutMs = FETCH_TIMEOUT_MS
-): Promise<Response> {
+): Promise<string | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, {
+    const res = await fetch(url, {
       headers,
       signal: controller.signal,
     });
+    if (!res.ok) {
+      try {
+        await res.body?.cancel();
+      } catch {
+        // Ignore stream cancellation errors
+      }
+      return null;
+    }
+    return await readResponseTextWithLimit(res, maxBytes, controller);
   } finally {
     clearTimeout(timer);
   }
@@ -121,13 +225,17 @@ async function fetchYahooQuote(
       meta.symbol
     )}?range=1mo&interval=1d`;
 
-    const res = await fetchWithTimeout(url, {
-      "User-Agent": "Mozilla/5.0 (compatible; fabnow-intel/1.0)",
-      Accept: "application/json",
-    });
+    const rawJson = await fetchTextWithTimeout(
+      url,
+      {
+        "User-Agent": "Mozilla/5.0 (compatible; fabnow-intel/1.0)",
+        Accept: "application/json",
+      },
+      MAX_QUOTE_RESPONSE_BYTES
+    );
 
-    if (!res.ok) return fallback;
-    const json = (await res.json()) as {
+    if (rawJson === null) return fallback;
+    const json = JSON.parse(rawJson) as {
       chart?: {
         result?: Array<{
           meta?: {
@@ -276,15 +384,15 @@ async function fetchHeadlineFeeds(): Promise<LiveIntelItem[]> {
 
   const settled = await Promise.allSettled(
     sources.map(async (src) => {
-      const res = await fetchWithTimeout(
+      const xml = await fetchTextWithTimeout(
         src.url,
         src.headers ?? {
           "User-Agent": "Mozilla/5.0 (compatible; fabnow-intel/1.0)",
           Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml",
-        }
+        },
+        MAX_FEED_RESPONSE_BYTES
       );
-      if (!res.ok) return [] as LiveIntelItem[];
-      const xml = await res.text();
+      if (xml === null) return [] as LiveIntelItem[];
       return parseRssOrAtomItems(xml, src.source, src.kind);
     })
   );
@@ -307,15 +415,26 @@ async function fetchHeadlineFeeds(): Promise<LiveIntelItem[]> {
     .slice(0, 12);
 }
 
-/**
- * Fetches live public semiconductor market quotes, news RSS, and SEC filings.
- * Gracefully degrades per source so Cloudflare Workers builds & airgapped previews remain stable.
- */
-export async function fetchLiveFabnowTelemetry(options?: {
-  forceRefresh?: boolean;
-}): Promise<FabnowLivePayload> {
-  void options?.forceRefresh;
+function getEntryTiming(entry: CachedTelemetryEntry, nowMs: number) {
+  const ageMs = Math.max(0, nowMs - entry.fetchedAtMs);
+  const ttlSeconds = entry.isAllFallback ? FALLBACK_TTL_SECONDS : TTL_SECONDS;
+  const ttlMs = ttlSeconds * 1000;
+  const cooldownMs = Math.min(REFRESH_COOLDOWN_SECONDS * 1000, ttlMs);
+  const remainingTtlSeconds = Math.max(1, Math.ceil((ttlMs - ageMs) / 1000));
+  const cooldownRemainingSeconds = Math.max(
+    1,
+    Math.ceil((cooldownMs - ageMs) / 1000)
+  );
+  return {
+    ageMs,
+    ttlMs,
+    cooldownMs,
+    remainingTtlSeconds,
+    cooldownRemainingSeconds,
+  };
+}
 
+async function runLiveTelemetryFetch(): Promise<CachedTelemetryEntry> {
   const [quotesSettled, headlines] = await Promise.all([
     Promise.all(PUBLIC_TICKERS.map((meta) => fetchYahooQuote(meta))),
     fetchHeadlineFeeds(),
@@ -328,12 +447,16 @@ export async function fetchLiveFabnowTelemetry(options?: {
       : liveQuotesCount > 0
       ? "partial"
       : "fallback";
+  const newsStatus: FabnowLivePayload["newsStatus"] =
+    headlines.length > 0 ? "live" : "fallback";
+  const isAllFallback = quotesStatus === "fallback" && newsStatus === "fallback";
+  const fetchedAtMs = Date.now();
 
-  return {
-    syncedAt: new Date().toISOString(),
-    ttlSeconds: TTL_SECONDS,
+  const payload: FabnowLivePayload = {
+    syncedAt: new Date(fetchedAtMs).toISOString(),
+    ttlSeconds: isAllFallback ? FALLBACK_TTL_SECONDS : TTL_SECONDS,
     quotesStatus,
-    newsStatus: headlines.length > 0 ? "live" : "fallback",
+    newsStatus,
     quotes: quotesSettled,
     headlines,
     liveStats: {
@@ -342,4 +465,90 @@ export async function fetchLiveFabnowTelemetry(options?: {
       liveHeadlinesCount: headlines.length,
     },
   };
+
+  return {
+    payload,
+    fetchedAtMs,
+    isAllFallback,
+  };
+}
+
+/**
+ * Fetches live public semiconductor market quotes, news RSS, and SEC filings with
+ * server-side TTL caching, singleflight in-flight coalescing, and refresh cooldown enforcement.
+ * Gracefully degrades per source so Cloudflare Workers builds & airgapped previews remain stable.
+ */
+export async function fetchLiveFabnowTelemetryWithMeta(options?: {
+  forceRefresh?: boolean;
+}): Promise<FabnowLiveTelemetryResult> {
+  const forceRefresh = Boolean(options?.forceRefresh);
+  const nowMs = Date.now();
+
+  if (cachedEntry) {
+    const timing = getEntryTiming(cachedEntry, nowMs);
+    if (!forceRefresh && timing.ageMs < timing.ttlMs) {
+      return {
+        payload: cachedEntry.payload,
+        cacheStatus: "hit",
+        isAllFallback: cachedEntry.isAllFallback,
+        remainingTtlSeconds: timing.remainingTtlSeconds,
+        cooldownRemainingSeconds: timing.cooldownRemainingSeconds,
+      };
+    }
+    if (forceRefresh && timing.ageMs < timing.cooldownMs) {
+      return {
+        payload: cachedEntry.payload,
+        cacheStatus: "cooldown",
+        isAllFallback: cachedEntry.isAllFallback,
+        remainingTtlSeconds: timing.remainingTtlSeconds,
+        cooldownRemainingSeconds: timing.cooldownRemainingSeconds,
+      };
+    }
+  }
+
+  if (inFlightFetch) {
+    const entry = await inFlightFetch;
+    const timing = getEntryTiming(entry, Date.now());
+    return {
+      payload: entry.payload,
+      cacheStatus: "coalesced",
+      isAllFallback: entry.isAllFallback,
+      remainingTtlSeconds: timing.remainingTtlSeconds,
+      cooldownRemainingSeconds: timing.cooldownRemainingSeconds,
+    };
+  }
+
+  const fetchPromise = runLiveTelemetryFetch()
+    .then((entry) => {
+      cachedEntry = entry;
+      return entry;
+    })
+    .finally(() => {
+      if (inFlightFetch === fetchPromise) {
+        inFlightFetch = null;
+      }
+    });
+
+  inFlightFetch = fetchPromise;
+  const entry = await fetchPromise;
+  const timing = getEntryTiming(entry, Date.now());
+
+  return {
+    payload: entry.payload,
+    cacheStatus: "miss",
+    isAllFallback: entry.isAllFallback,
+    remainingTtlSeconds: timing.remainingTtlSeconds,
+    cooldownRemainingSeconds: timing.cooldownRemainingSeconds,
+  };
+}
+
+/**
+ * Fetches live public semiconductor market quotes, news RSS, and SEC filings.
+ * Gracefully degrades per source so Cloudflare Workers builds & airgapped previews remain stable.
+ */
+export async function fetchLiveFabnowTelemetry(options?: {
+  forceRefresh?: boolean;
+}): Promise<FabnowLivePayload> {
+  const { payload } = await fetchLiveFabnowTelemetryWithMeta(options);
+  return payload;
 }
