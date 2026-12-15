@@ -13,6 +13,7 @@ import dynamic from "next/dynamic";
 import {
   FloatingNavbar,
   RevealMenu,
+  SkipLink,
   type BottomBarItem,
   type FloatingNavbarItem,
   type SidebarNavItem,
@@ -337,6 +338,8 @@ export function AppShell({
 
   return (
     <div className="relative w-full min-h-dvh overflow-x-clip">
+      <SkipLink />
+
       {/* 1. Unified Floating + Expanding Capsule Navbar (Single Top Chrome) */}
       <FloatingNavbar
         brandTitle={title}
@@ -385,7 +388,9 @@ export function AppShell({
 
       {/* 3. Main Content with Constant-Height Zero-CLS Header Spacer */}
       <main
-        className="w-full min-h-dvh px-4 sm:px-6 lg:px-8"
+        id="main-content"
+        tabIndex={-1}
+        className="w-full min-h-dvh px-4 sm:px-6 lg:px-8 focus:outline-none"
         style={{
           paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom, 0px))",
         }}
