@@ -1,17 +1,28 @@
 import { NextResponse } from "next/server";
-import { fetchLiveFabnowTelemetry } from "@/lib/server/liveFeed";
+import { fetchLiveFabnowTelemetryWithMeta } from "@/lib/server/liveFeed";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const forceRefresh = searchParams.get("refresh") === "1";
 
-  const payload = await fetchLiveFabnowTelemetry({ forceRefresh });
+  const {
+    payload,
+    cacheStatus,
+    isAllFallback,
+    remainingTtlSeconds,
+    cooldownRemainingSeconds,
+  } = await fetchLiveFabnowTelemetryWithMeta({ forceRefresh });
+
+  const cacheControl = forceRefresh
+    ? `public, s-maxage=${cooldownRemainingSeconds}`
+    : isAllFallback
+    ? `public, s-maxage=${remainingTtlSeconds}`
+    : `public, s-maxage=${remainingTtlSeconds}, stale-while-revalidate=60`;
 
   return NextResponse.json(payload, {
     headers: {
-      "Cache-Control": forceRefresh
-        ? "no-store"
-        : "public, s-maxage=300, stale-while-revalidate=60",
+      "Cache-Control": cacheControl,
+      "X-Fabnow-Cache": cacheStatus.toUpperCase(),
     },
   });
 }

@@ -29,6 +29,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --conditions=react-server --import ./tests/register-loader.mjs --test tests/fabnow-live-feed.test.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "check": "eslint && next typegen && tsc --noEmit && next build",
     "setup": "node setup.mjs",
