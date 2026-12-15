@@ -252,7 +252,7 @@ export function SearchField({
       </div>
 
       {/* Search Input with Search Tokens & Clear (X) Button - Perfectly in-line placeholder and icon */}
-      <div className="w-full rounded-[18px] flex items-center gap-3 px-3.5 h-12 bg-base-100 border border-[var(--border-control)] shadow-xs focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all">
+      <div className="pst-focus-ring-within w-full rounded-[18px] flex items-center gap-3 px-3.5 h-12 bg-base-100 border border-[var(--border-control)] shadow-xs focus-within:border-[var(--focus-ring)] transition-all">
         <span style={{ color: "var(--label-secondary)" }} className="shrink-0 flex items-center justify-center">
           <IconSearch className="w-4 h-4" />
         </span>
@@ -432,10 +432,11 @@ export function OtpInput({
       {/* Spacious 6-digit OTP layout with comfortable gaps & 3+3 cognitive grouping */}
       <label
         htmlFor={inputId}
-        className="inline-flex items-center gap-2.5 sm:gap-3.5 cursor-text select-none py-1"
+        className="pst-focus-ring-within inline-flex items-center gap-2.5 sm:gap-3.5 rounded-2xl px-1.5 py-1 cursor-text select-none"
       >
         {digits.map((char, idx) => {
-          const isCurrentCaret = isFocused && value.length === idx;
+          const activeIdx = Math.min(value.length, length - 1);
+          const isCurrentCaret = isFocused && idx === activeIdx;
           return (
             <React.Fragment key={idx}>
               {idx === 3 && length === 6 && (
@@ -447,7 +448,7 @@ export function OtpInput({
               <span
                 className={`w-11 sm:w-12 h-14 rounded-2xl border-2 flex items-center justify-center text-lg font-bold transition-all duration-200 shadow-2xs ${
                   isCurrentCaret
-                    ? "border-primary ring-4 ring-primary/20 bg-base-100 text-base-content scale-105"
+                    ? "border-[var(--focus-ring)] pst-focus-ring-active bg-base-100 text-base-content scale-105"
                     : char
                     ? "border-primary/60 bg-primary/10 text-accent-primary"
                     : "border-[var(--border-control)] bg-base-100 text-[var(--label-tertiary)] hover:border-primary/70"

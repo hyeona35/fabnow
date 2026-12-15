@@ -394,7 +394,7 @@ export function CommandMenu({
       >
         {/* Search Input Bar */}
         <div
-          className="shrink-0 flex items-center gap-3 px-4 sm:px-5 py-3.5 border-b"
+          className="pst-focus-ring-within [--pst-focus-offset:-2px] rounded-t-[28px] shrink-0 flex items-center gap-3 px-4 sm:px-5 py-3.5 border-b"
           style={{ borderColor: "var(--separator)" }}
         >
           <span

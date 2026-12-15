@@ -138,7 +138,8 @@ html {
   --status-warning-text: #803705;
   --status-error-text: #9f1239;
   --status-info-text: #025888;
-  --focus-ring-color: #8d194d;
+  --focus-ring: #8d194d;
+  --focus-ring-color: var(--focus-ring);
 
   /* 2C. High-Contrast Solid Interactive Surfaces */
   --surface-primary-solid: #b52a67;
@@ -275,7 +276,8 @@ html {
     --status-warning-text: #fde047;
     --status-error-text: #fda4af;
     --status-info-text: #7dd3fc;
-    --focus-ring-color: #f9a8d4;
+    --focus-ring: #f9a8d4;
+    --focus-ring-color: var(--focus-ring);
     --rating-star-color: #fbbf24;
 
     --liquid-glass-bg: rgba(29, 24, 40, 0.84);
@@ -348,7 +350,8 @@ html {
   --status-warning-text: #803705;
   --status-error-text: #9f1239;
   --status-info-text: #025888;
-  --focus-ring-color: #8d194d;
+  --focus-ring: #8d194d;
+  --focus-ring-color: var(--focus-ring);
   --rating-star-color: #b45309;
 
   --bg-base: #f8f5f0;
@@ -435,7 +438,8 @@ html {
   --status-warning-text: #fde047;
   --status-error-text: #fda4af;
   --status-info-text: #7dd3fc;
-  --focus-ring-color: #f9a8d4;
+  --focus-ring: #f9a8d4;
+  --focus-ring-color: var(--focus-ring);
   --rating-star-color: #fbbf24;
 
   --bg-base: #14111d;
@@ -531,10 +535,52 @@ html {
   }
 }
 
-/* Accessible High-Visibility Focus Ring */
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 3px solid var(--focus-ring-color);
+/* Accessible Two-Color Focus Indicators (WCAG 2.2 SC 2.4.7, SC 1.4.11, C40 & G149) */
+@layer base {
+  :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--bg-base);
+  }
+}
+
+.pst-focus-ring:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--pst-focus-offset, 2px);
+  box-shadow: 0 0 0 2px var(--bg-base);
+}
+
+.pst-focus-ring-active {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--pst-focus-offset, 2px);
+  box-shadow: 0 0 0 2px var(--bg-base);
+}
+
+@supports not selector(:has(*)) {
+  .pst-focus-ring-within:focus-within {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: var(--pst-focus-offset, 2px);
+    box-shadow: 0 0 0 2px var(--bg-base);
+  }
+}
+
+.pst-focus-ring-within:has(:is(input, textarea):focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--pst-focus-offset, 2px);
+  box-shadow: 0 0 0 2px var(--bg-base);
+}
+
+.pst-focus-ring-within :is(input, textarea):focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Restore crisp >= 3:1 focus outlines over DaisyUI .menu reset */
+.menu :where(li > *:not(ul, .menu-title, details, .btn)):focus-visible,
+.menu :where(a, button, summary):focus-visible {
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg-base);
 }
 
 /* Native Modal & Sheet Scroll Containment */
@@ -1195,9 +1241,29 @@ a[role="button"]:active,
 
 /* Windows High-Contrast / Forced Colors Mode Fallbacks */
 @media (forced-colors: active) {
-  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 3px solid Highlight;
-    outline-offset: 2px;
+  :root,
+  [data-theme="light"],
+  [data-theme="dark"] {
+    --focus-ring: Highlight;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible,
+  .pst-focus-ring:focus-visible,
+  .pst-focus-ring-active,
+  .pst-focus-ring-within:has(:is(input, textarea):focus-visible),
+  .menu :where(li > *:not(ul, .menu-title, details, .btn)):focus-visible,
+  .menu :where(a, button, summary):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: var(--pst-focus-offset, 2px);
+    box-shadow: none;
+  }
+
+  @supports not selector(:has(*)) {
+    .pst-focus-ring-within:focus-within {
+      outline: 2px solid Highlight;
+      outline-offset: var(--pst-focus-offset, 2px);
+      box-shadow: none;
+    }
   }
 
   .liquid-glass,
