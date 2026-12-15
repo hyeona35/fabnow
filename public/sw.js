@@ -117,27 +117,57 @@ async function staleWhileRevalidate(request, cacheName) {
   return cached || (await networkPromise) || Response.error();
 }
 
-async function networkFirstData(request) {
+function createOfflineFeedResponse() {
+  return new Response(
+    JSON.stringify({
+      error: "offline",
+      message: "오프라인 상태이며 캐시된 피드가 아직 없습니다.",
+    }),
+    {
+      status: 503,
+      headers: { "content-type": "application/json; charset=utf-8" },
+    }
+  );
+}
+
+async function staleWhileRevalidateData(request, cacheKey, event) {
+  const cache = await caches.open(DATA_CACHE);
+  const cached = await cache.match(cacheKey);
+
+  const networkPromise = fetch(request)
+    .then(async (response) => {
+      if (response && response.ok) {
+        await cache.put(cacheKey, response.clone());
+      }
+      return response;
+    })
+    .catch(() => null);
+
+  if (cached) {
+    event.waitUntil(networkPromise);
+    return cached;
+  }
+
+  const networkResponse = await networkPromise;
+  if (networkResponse) {
+    return networkResponse;
+  }
+
+  return createOfflineFeedResponse();
+}
+
+async function networkFirstData(request, cacheKey = request) {
   const cache = await caches.open(DATA_CACHE);
   try {
     const response = await fetch(request);
     if (response && response.ok) {
-      cache.put(request, response.clone());
+      cache.put(cacheKey, response.clone());
     }
     return response;
   } catch {
-    const cached = await cache.match(request);
+    const cached = (await cache.match(cacheKey)) || (await cache.match(request));
     if (cached) return cached;
-    return new Response(
-      JSON.stringify({
-        error: "offline",
-        message: "오프라인 상태이며 캐시된 피드가 아직 없습니다.",
-      }),
-      {
-        status: 503,
-        headers: { "content-type": "application/json; charset=utf-8" },
-      }
-    );
+    return createOfflineFeedResponse();
   }
 }
 
@@ -179,6 +209,18 @@ self.addEventListener("fetch", (event) => {
 
   if (isHashedStaticAsset(url.pathname)) {
     event.respondWith(cacheFirst(request, STATIC_CACHE));
+    return;
+  }
+
+  if (url.pathname === "/api/fabnow") {
+    const normalizedCacheKey = new URL("/api/fabnow", url.origin).toString();
+    if (url.searchParams.get("refresh") === "1") {
+      event.respondWith(networkFirstData(request, normalizedCacheKey));
+    } else {
+      event.respondWith(
+        staleWhileRevalidateData(request, normalizedCacheKey, event)
+      );
+    }
     return;
   }
 

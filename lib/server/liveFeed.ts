@@ -7,7 +7,39 @@ import type {
 } from "@/lib/live/types";
 
 const TTL_SECONDS = 300;
+const STALE_WINDOW_SECONDS = 60;
+const FORCE_REFRESH_COOLDOWN_SECONDS = 30;
 const FETCH_TIMEOUT_MS = 4500;
+
+const TTL_MS = TTL_SECONDS * 1000;
+const STALE_WINDOW_MS = STALE_WINDOW_SECONDS * 1000;
+const MAX_SERVE_AGE_MS = TTL_MS + STALE_WINDOW_MS;
+const FORCE_REFRESH_COOLDOWN_MS = FORCE_REFRESH_COOLDOWN_SECONDS * 1000;
+const DEFAULT_CACHE_ORIGIN = "https://fabnow.internal";
+
+export const FABNOW_CACHE_CONTROL =
+  "public, max-age=60, s-maxage=300, stale-while-revalidate=60";
+
+export interface FetchLiveFabnowOptions {
+  forceRefresh?: boolean;
+  cacheKeyUrl?: string;
+  waitUntil?: (promise: Promise<unknown>) => void;
+}
+
+interface CloudflareCache {
+  match(request: Request | string): Promise<Response | undefined>;
+  put(request: Request | string, response: Response): Promise<void>;
+}
+
+interface IsolateCacheEntry {
+  payload: FabnowLivePayload;
+  fetchedAtMs: number;
+}
+
+let isolateCache: IsolateCacheEntry | null = null;
+let lastHealthySnapshot: FabnowLivePayload | null = null;
+let lastSuccessfulFetchAtMs = 0;
+let inFlightRefresh: Promise<FabnowLivePayload> | null = null;
 
 const TAG_MATCHERS: Array<{ tag: string; patterns: RegExp }> = [
   { tag: "TSMC", patterns: /\btsmc\b|\btaiwan semiconductor\b|\bn2\b|\bn3p\b|\bcowos\b/i },
@@ -307,15 +339,118 @@ async function fetchHeadlineFeeds(): Promise<LiveIntelItem[]> {
     .slice(0, 12);
 }
 
-/**
- * Fetches live public semiconductor market quotes, news RSS, and SEC filings.
- * Gracefully degrades per source so Cloudflare Workers builds & airgapped previews remain stable.
- */
-export async function fetchLiveFabnowTelemetry(options?: {
-  forceRefresh?: boolean;
-}): Promise<FabnowLivePayload> {
-  void options?.forceRefresh;
+function normalizeCacheKeyUrl(rawUrl?: string): string {
+  if (rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      return new URL("/api/fabnow", parsed.origin).toString();
+    } catch {
+      // Fall back to default origin when URL cannot be parsed
+    }
+  }
+  return `${DEFAULT_CACHE_ORIGIN}/api/fabnow`;
+}
 
+function getEdgeCache(): CloudflareCache | null {
+  const g = globalThis as unknown as { caches?: { default?: CloudflareCache } };
+  const defaultCache = g.caches?.default;
+  if (
+    defaultCache &&
+    typeof defaultCache.match === "function" &&
+    typeof defaultCache.put === "function"
+  ) {
+    return defaultCache;
+  }
+  return null;
+}
+
+function isHealthyPayload(payload: FabnowLivePayload): boolean {
+  return (
+    payload.liveStats.liveQuotesCount > 0 ||
+    payload.liveStats.liveHeadlinesCount > 0
+  );
+}
+
+function isValidPayload(value: unknown): value is FabnowLivePayload {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<FabnowLivePayload>;
+  return (
+    typeof candidate.syncedAt === "string" &&
+    typeof candidate.ttlSeconds === "number" &&
+    Array.isArray(candidate.quotes) &&
+    Array.isArray(candidate.headlines) &&
+    typeof candidate.liveStats?.liveQuotesCount === "number" &&
+    typeof candidate.liveStats?.totalQuotesCount === "number" &&
+    typeof candidate.liveStats?.liveHeadlinesCount === "number"
+  );
+}
+
+function scheduleBackground(
+  promise: Promise<unknown>,
+  waitUntil?: (promise: Promise<unknown>) => void
+): void {
+  const guarded = promise.catch(() => {});
+  if (waitUntil) {
+    try {
+      waitUntil(guarded);
+      return;
+    } catch {
+      // Outside request scope (e.g. unit test); run detached
+    }
+  }
+  void guarded;
+}
+
+async function readFromEdgeCache(
+  cacheKey: string
+): Promise<IsolateCacheEntry | null> {
+  const edgeCache = getEdgeCache();
+  if (!edgeCache) return null;
+
+  try {
+    const cachedRes = await edgeCache.match(
+      new Request(cacheKey, { method: "GET" })
+    );
+    if (!cachedRes || !cachedRes.ok) return null;
+    const json: unknown = await cachedRes.json();
+    if (!isValidPayload(json)) return null;
+    const fetchedAtMs = Date.parse(json.syncedAt);
+    if (!Number.isFinite(fetchedAtMs)) return null;
+    return { payload: json, fetchedAtMs };
+  } catch {
+    return null;
+  }
+}
+
+async function writeToEdgeCache(
+  cacheKey: string,
+  payload: FabnowLivePayload,
+  waitUntil?: (promise: Promise<unknown>) => void
+): Promise<void> {
+  const edgeCache = getEdgeCache();
+  if (!edgeCache) return;
+
+  const response = new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": FABNOW_CACHE_CONTROL,
+    },
+  });
+
+  const putPromise = Promise.resolve()
+    .then(() => edgeCache.put(new Request(cacheKey, { method: "GET" }), response))
+    .catch(() => {});
+
+  if (waitUntil) {
+    scheduleBackground(putPromise, waitUntil);
+    return;
+  }
+
+  await putPromise;
+}
+
+async function fetchUpstreamTelemetry(): Promise<FabnowLivePayload> {
   const [quotesSettled, headlines] = await Promise.all([
     Promise.all(PUBLIC_TICKERS.map((meta) => fetchYahooQuote(meta))),
     fetchHeadlineFeeds(),
@@ -342,4 +477,142 @@ export async function fetchLiveFabnowTelemetry(options?: {
       liveHeadlinesCount: headlines.length,
     },
   };
+}
+
+function coalescedRefresh(
+  cacheKey: string,
+  waitUntil?: (promise: Promise<unknown>) => void
+): Promise<FabnowLivePayload> {
+  if (inFlightRefresh) {
+    return inFlightRefresh;
+  }
+
+  const refreshPromise = (async (): Promise<FabnowLivePayload> => {
+    try {
+      const freshPayload = await fetchUpstreamTelemetry();
+      const now = Date.now();
+
+      if (isHealthyPayload(freshPayload)) {
+        isolateCache = { payload: freshPayload, fetchedAtMs: now };
+        lastHealthySnapshot = freshPayload;
+        lastSuccessfulFetchAtMs = now;
+        await writeToEdgeCache(cacheKey, freshPayload, waitUntil);
+        return freshPayload;
+      }
+
+      if (lastHealthySnapshot) {
+        return lastHealthySnapshot;
+      }
+
+      return freshPayload;
+    } catch (error) {
+      if (lastHealthySnapshot) {
+        return lastHealthySnapshot;
+      }
+      throw error;
+    }
+  })();
+
+  inFlightRefresh = refreshPromise;
+  void refreshPromise.finally(() => {
+    if (inFlightRefresh === refreshPromise) {
+      inFlightRefresh = null;
+    }
+  });
+
+  return refreshPromise;
+}
+
+/**
+ * Resets module-level isolate cache state. Intended for deterministic tests and benchmarks.
+ */
+export function resetLiveFeedCacheForTesting(): void {
+  isolateCache = null;
+  lastHealthySnapshot = null;
+  lastSuccessfulFetchAtMs = 0;
+  inFlightRefresh = null;
+}
+
+/**
+ * Fetches live public semiconductor market quotes, news RSS, and SEC filings.
+ * Uses isolate TTL + SWR caching, singleflight coalescing, and Cloudflare Cache API
+ * so Cloudflare Workers builds, edge traffic spikes, & airgapped previews remain fast and stable.
+ */
+export async function fetchLiveFabnowTelemetry(
+  options?: FetchLiveFabnowOptions
+): Promise<FabnowLivePayload> {
+  const forceRefresh = Boolean(options?.forceRefresh);
+  const waitUntil = options?.waitUntil;
+  const cacheKey = normalizeCacheKeyUrl(options?.cacheKeyUrl);
+  const now = Date.now();
+
+  if (forceRefresh) {
+    if (
+      isolateCache &&
+      lastSuccessfulFetchAtMs > 0 &&
+      now - lastSuccessfulFetchAtMs < FORCE_REFRESH_COOLDOWN_MS
+    ) {
+      return isolateCache.payload;
+    }
+
+    if (!isolateCache && !inFlightRefresh && getEdgeCache()) {
+      const edgeEntry = await readFromEdgeCache(cacheKey);
+      if (edgeEntry && isHealthyPayload(edgeEntry.payload)) {
+        isolateCache = edgeEntry;
+        lastHealthySnapshot = edgeEntry.payload;
+        lastSuccessfulFetchAtMs = Math.max(
+          lastSuccessfulFetchAtMs,
+          edgeEntry.fetchedAtMs
+        );
+        if (Math.max(0, now - edgeEntry.fetchedAtMs) < FORCE_REFRESH_COOLDOWN_MS) {
+          return edgeEntry.payload;
+        }
+      }
+    }
+
+    return coalescedRefresh(cacheKey, waitUntil);
+  }
+
+  if (isolateCache) {
+    const ageMs = Math.max(0, now - isolateCache.fetchedAtMs);
+    if (ageMs < TTL_MS) {
+      return isolateCache.payload;
+    }
+    if (ageMs < MAX_SERVE_AGE_MS) {
+      scheduleBackground(coalescedRefresh(cacheKey, waitUntil), waitUntil);
+      return isolateCache.payload;
+    }
+  }
+
+  if (inFlightRefresh) {
+    return inFlightRefresh;
+  }
+
+  if (getEdgeCache()) {
+    const edgeEntry = await readFromEdgeCache(cacheKey);
+    if (edgeEntry) {
+      if (isHealthyPayload(edgeEntry.payload)) {
+        if (!lastHealthySnapshot) {
+          lastHealthySnapshot = edgeEntry.payload;
+        }
+        lastSuccessfulFetchAtMs = Math.max(
+          lastSuccessfulFetchAtMs,
+          edgeEntry.fetchedAtMs
+        );
+      }
+
+      const edgeAgeMs = Math.max(0, now - edgeEntry.fetchedAtMs);
+      if (edgeAgeMs < TTL_MS) {
+        isolateCache = edgeEntry;
+        return edgeEntry.payload;
+      }
+      if (edgeAgeMs < MAX_SERVE_AGE_MS) {
+        isolateCache = edgeEntry;
+        scheduleBackground(coalescedRefresh(cacheKey, waitUntil), waitUntil);
+        return edgeEntry.payload;
+      }
+    }
+  }
+
+  return coalescedRefresh(cacheKey, waitUntil);
 }
