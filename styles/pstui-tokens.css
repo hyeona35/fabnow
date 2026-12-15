@@ -90,6 +90,8 @@
 html {
   color-scheme: light dark;
   scrollbar-gutter: stable;
+  scroll-padding-top: var(--scroll-pad-top);
+  scroll-padding-bottom: var(--scroll-pad-bottom);
 }
 
 :root {
@@ -191,6 +193,10 @@ html {
   --sidebar-width: 260px;
   --sidebar-collapsed-width: 76px;
   --tabbar-height: 64px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --scroll-pad-top: calc(5.5rem + var(--safe-top));
+  --scroll-pad-bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 28px);
   --radius-box: 1.75rem;
   --radius-field: 1.125rem;
   --radius-selector: 1.25rem;
@@ -202,6 +208,12 @@ html {
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-fast: 180ms;
   --duration-normal: 250ms;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --scroll-pad-bottom: calc(1.5rem + var(--safe-bottom));
+  }
 }
 
 /* Dark Mode System Synchronization & Theme Toggle (Deep Plum Indigo) */

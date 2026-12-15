@@ -12,5 +12,6 @@ export * from "./CommandMenu";
 export * from "./OfflineBanner";
 export * from "./ErrorBoundary";
 export * from "./EmptyState";
+export * from "./SkipLink";
 export * from "./icons";
 
