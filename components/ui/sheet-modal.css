@@ -1,0 +1,201 @@
+/**
+ * Top-Layer Native <dialog> Sheet & Modal Stylesheet
+ * Strictly preserves browser top-layer inertness, allow-discrete exit transitions,
+ * mobile bottom-sheet sizing (90-92dvh), desktop centered dialogs, and reduced-motion.
+ */
+
+.pst-sheet-dialog {
+  color: var(--label-primary);
+  transition-property: display, overlay;
+  transition-duration: var(--duration-sheet, 340ms);
+  transition-timing-function: var(--ease-sheet-out, cubic-bezier(0.32, 0, 0.67, 0));
+  transition-behavior: allow-discrete;
+}
+
+.pst-sheet-dialog[open] {
+  display: flex;
+  transition-timing-function: var(--ease-sheet-in, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.pst-sheet-dialog:modal {
+  overscroll-behavior: contain;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.pst-sheet-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: transparent;
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, -webkit-backdrop-filter, display, overlay;
+  transition-duration: var(--duration-sheet, 340ms);
+  transition-timing-function: var(--ease-sheet-out, cubic-bezier(0.32, 0, 0.67, 0));
+  transition-behavior: allow-discrete;
+}
+
+:is(.pst-sheet-dialog[open]):where(:not([data-closing]))::backdrop {
+  background-color: var(--liquid-glass-dimming, rgba(34, 24, 34, 0.36));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition-timing-function: var(--ease-sheet-in, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+@starting-style {
+  :is(.pst-sheet-dialog[open]):where(:not([data-closing]))::backdrop {
+    background-color: transparent;
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+  }
+}
+
+.pst-sheet-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  width: 100%;
+  border-radius: var(--radius-sheet, 2rem) var(--radius-sheet, 2rem) 0 0;
+  opacity: 0;
+  transition-property: opacity, transform;
+  transition-duration: var(--duration-sheet, 340ms);
+  transition-timing-function: var(--ease-sheet-out, cubic-bezier(0.32, 0, 0.67, 0));
+  will-change: transform, opacity;
+}
+
+.pst-sheet-panel.pst-sheet-tall {
+  height: 92dvh;
+  max-height: calc(95dvh - env(safe-area-inset-top, 0px));
+}
+
+.pst-sheet-dialog.pst-sheet-command .pst-sheet-panel {
+  height: 90dvh;
+  max-height: calc(94dvh - env(safe-area-inset-top, 0px));
+}
+
+.pst-sheet-panel.pst-sheet-compact {
+  max-height: 92dvh;
+}
+
+:is(.pst-sheet-dialog[open]):where(:not([data-closing])) .pst-sheet-panel {
+  opacity: 1;
+  transition-timing-function: var(--ease-sheet-in, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+@starting-style {
+  :is(.pst-sheet-dialog[open]):where(:not([data-closing])) .pst-sheet-panel {
+    opacity: 0;
+  }
+}
+
+.pst-sheet-panel[data-dragging="true"] {
+  transition: none !important;
+}
+
+.pst-sheet-header {
+  flex-shrink: 0;
+}
+
+.pst-sheet-body,
+.pst-sheet-panel [data-sheet-body] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.pst-sheet-footer {
+  flex-shrink: 0;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 640px) {
+  .pst-sheet-dialog:modal {
+    align-items: center;
+    padding: 1.5rem;
+  }
+
+  .pst-sheet-dialog.pst-sheet-command:modal {
+    align-items: flex-start;
+    padding-top: 12dvh;
+  }
+
+  .pst-sheet-panel {
+    border-radius: var(--radius-sheet, 2rem);
+    max-height: min(88dvh, 840px);
+  }
+
+  .pst-sheet-panel.pst-sheet-tall {
+    height: auto;
+    max-height: min(88dvh, 840px);
+  }
+
+  .pst-sheet-dialog.pst-sheet-command .pst-sheet-panel {
+    height: auto;
+    max-height: min(76dvh, 620px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pst-sheet-panel {
+    transform: translateY(100%);
+  }
+
+  :is(.pst-sheet-dialog[open]):where(:not([data-closing])) .pst-sheet-panel {
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    :is(.pst-sheet-dialog[open]):where(:not([data-closing])) .pst-sheet-panel {
+      transform: translateY(100%);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 640px) {
+  .pst-sheet-panel {
+    transform: translateY(28px) scale(0.98);
+  }
+
+  :is(.pst-sheet-dialog[open]):where(:not([data-closing])) .pst-sheet-panel {
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    :is(.pst-sheet-dialog[open]):where(:not([data-closing])) .pst-sheet-panel {
+      transform: translateY(28px) scale(0.98);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pst-sheet-dialog,
+  .pst-sheet-dialog::backdrop,
+  .pst-sheet-panel {
+    transition-duration: 140ms;
+    transition-timing-function: ease-out;
+  }
+
+  .pst-sheet-panel {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .pst-sheet-dialog::backdrop,
+  :is(.pst-sheet-dialog[open]):where(:not([data-closing]))::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

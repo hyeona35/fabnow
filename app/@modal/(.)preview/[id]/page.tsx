@@ -1,7 +1,6 @@
 import React, { Suspense } from "react";
 import Link from "next/link";
 import {
-  IconXMark,
   IconLayers,
   IconChart,
 } from "@/components/ui/icons";
@@ -138,13 +137,14 @@ function buildModalMetrics(entity: FabnowEntity) {
 
 function ModalSkeletonFallback() {
   return (
-    <div className="space-y-5 animate-pulse">
-      <div className="flex items-center justify-between gap-3">
-        <div className="space-y-2 min-w-0 flex-1">
-          <div className="h-5 w-48 max-w-full rounded-xl bg-base-200" />
-          <div className="h-4 w-32 rounded-xl bg-base-200" />
-        </div>
-        <div className="h-11 w-11 rounded-full bg-base-200 shrink-0" />
+    <div
+      className="space-y-5 animate-pulse"
+      aria-busy="true"
+      aria-label="fabnow 엔티티 정보 불러오는 중"
+    >
+      <div className="space-y-2 min-w-0">
+        <div className="h-5 w-48 max-w-full rounded-xl bg-base-200" />
+        <div className="h-4 w-32 rounded-xl bg-base-200" />
       </div>
       <h2 id="modal-preview-title" className="sr-only">
         fabnow 엔티티 정보 불러오는 중
@@ -170,27 +170,19 @@ async function ModalEntityContent({
   if (!entity) {
     return (
       <div className="space-y-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2
-              id="modal-preview-title"
-              className="text-lg font-extrabold tracking-tight text-base-content"
-            >
-              엔티티를 찾을 수 없습니다
-            </h2>
-            <p
-              className="text-xs sm:text-[13px] font-medium mt-1"
-              style={{ color: "var(--label-secondary)" }}
-            >
-              요청한 식별자({id})에 해당하는 수급 데이터가 없습니다.
-            </p>
-          </div>
-          <PreviewModalCloseButton
-            ariaLabel="모달 닫기"
-            className="btn btn-sm btn-ghost btn-circle rounded-full border border-[var(--border-control,var(--separator))] control-border pst-press text-base-content shrink-0"
+        <div className="min-w-0">
+          <h2
+            id="modal-preview-title"
+            className="text-lg font-extrabold tracking-tight text-base-content"
           >
-            <IconXMark className="w-5 h-5" aria-hidden="true" />
-          </PreviewModalCloseButton>
+            엔티티를 찾을 수 없습니다
+          </h2>
+          <p
+            className="text-xs sm:text-[13px] font-medium mt-1"
+            style={{ color: "var(--label-secondary)" }}
+          >
+            요청한 식별자({id})에 해당하는 수급 데이터가 없습니다.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
@@ -225,9 +217,9 @@ async function ModalEntityContent({
 
   return (
     <div className="space-y-5">
-      {/* Sticky Sheet Header (stays pinned while scrolling inside PreviewModalShell) */}
+      {/* Entity Summary Header */}
       <div
-        className="sticky top-0 z-10 -mx-5 -mt-1 px-5 pt-2 pb-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6 flex items-start justify-between gap-3 border-b bg-base-100/95 backdrop-blur-md"
+        className="pb-4 border-b"
         style={{ borderColor: "var(--separator)" }}
       >
         <div className="min-w-0 space-y-2 flex-1">
@@ -257,13 +249,6 @@ async function ModalEntityContent({
             {entity.subtitle}
           </p>
         </div>
-
-        <PreviewModalCloseButton
-          ariaLabel="모달 닫기"
-          className="btn btn-sm btn-ghost btn-square rounded-full border border-[var(--border-control,var(--separator))] control-border pst-press text-base-content shrink-0"
-        >
-          <IconXMark className="w-5 h-5" aria-hidden="true" />
-        </PreviewModalCloseButton>
       </div>
 
       {/* KPI Tiles */}

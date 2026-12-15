@@ -7,6 +7,7 @@ export * from "./Navigation";
 export * from "./Display";
 export * from "./Feedback";
 export * from "./BottomSheet";
+export * from "./ModalShell";
 export * from "./VirtualList";
 export * from "./CommandMenu";
 export * from "./OfflineBanner";
